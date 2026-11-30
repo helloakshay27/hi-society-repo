@@ -268,6 +268,7 @@ const EditCMSClubMembers = () => {
       if (data.club_members && Array.isArray(data.club_members)) {
         const mappedMembers: MemberForm[] = data.club_members.map((m: any) => ({
           id: m.id,
+          backendId: m.id?.toString(),
           userSelectionType: m.user_society_id ? "select" : "enter",
           selectedUser: m.user_society_id?.toString() || "",
           firstName: m.first_name || "",
@@ -569,7 +570,14 @@ const EditCMSClubMembers = () => {
       for (let idx = 0; idx < members.length; idx++) {
         const member = members[idx];
 
-        formData.append(`members[${idx}][id]`, member.id);
+        // Only send id for members that already exist on the server;
+        // newly added members have a client-generated timestamp id.
+        if (member.backendId) {
+          formData.append(`members[${idx}][id]`, member.backendId);
+        } else if (member._destroy) {
+          // Removed before ever being saved — nothing to send
+          continue;
+        }
 
         if (member._destroy) {
           formData.append(`members[${idx}][_destroy]`, "true");
