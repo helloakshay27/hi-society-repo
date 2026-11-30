@@ -1164,6 +1164,12 @@ export const HiSocietySidebar: React.FC = () => {
               icon: Building2,
               path: "/settings/manage-flats",
             },
+             {
+      id: "user-vehicles",
+      label: "User Vehicle",
+      icon: Car,
+      path: "/settings/user-vehicles",
+    },
             // {
             //   id: "helpdesk-setup",
             //   label: "Helpdesk Setup",

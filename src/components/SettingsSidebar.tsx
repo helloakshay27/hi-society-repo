@@ -17,7 +17,7 @@ import {
   Gift,
   Calendar,
   HelpCircle,
-  Building, PawPrint } from "lucide-react";
+  Building, PawPrint, Car } from "lucide-react";
 
 interface MenuItem {
   id: string;
@@ -57,6 +57,12 @@ export const SettingsSidebar: React.FC = () => {
       label: "Manage Users",
       icon: Users,
       path: "/settings/manage-users",
+    },
+     {
+      id: "user-vehicles",
+      label: "User Vehicle",
+      icon: Car,
+      path: "/settings/user-vehicles",
     },
     {
       id: "pets",
