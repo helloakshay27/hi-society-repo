@@ -76,7 +76,6 @@ const columns: ColumnConfig[] = [
     sortable: true,
     draggable: true,
   },
-  // Attachment columns — shown only when the current page has such files (see visibleColumns)
   {
     key: "id_card",
     label: "ID Card",
@@ -128,21 +127,22 @@ const columns: ColumnConfig[] = [
   },
 ];
 
-// Shape of each file on a club member (same as GET /club_member_allocations/:id)
 interface MemberFile {
   id: number;
   url: string;
-  active?: number | null; // only 0 means switched off; null and 1 are live
+  active?: number | null;
 }
 
 type AttachmentColumnKey = "id_card" | "resident_photo" | "attachments";
-const ATTACHMENT_COLUMN_KEYS: AttachmentColumnKey[] = ["id_card", "resident_photo", "attachments"];
+const ATTACHMENT_COLUMN_KEYS: AttachmentColumnKey[] = [
+  "id_card",
+  "resident_photo",
+  "attachments",
+];
 
-// A file is live unless active is exactly 0
 const isLiveFile = (file?: MemberFile | null): file is MemberFile =>
   !!file && !!file.url && file.active !== 0;
 
-// A file may come as a plain URL string or as { id, url, active }
 const toMemberFile = (file: any, fallbackId: number): MemberFile | null => {
   if (!file) return null;
   if (typeof file === "string") return { id: fallbackId, url: file };
@@ -152,17 +152,11 @@ const toMemberFile = (file: any, fallbackId: number): MemberFile | null => {
 const getMemberName = (m: any) =>
   [m?.first_name, m?.last_name].filter(Boolean).join(" ").trim();
 
-// Files of every member in an allocation row, for one attachment column,
-// each tagged with the name of the member it belongs to
 const getRowFiles = (
   item: any,
   columnKey: AttachmentColumnKey
 ): (MemberFile & { memberName: string })[] =>
   (item?.club_members || []).flatMap((m: any, idx: number) => {
-    // Same mapping as the details page (CMSClubMembersDetails → Attachments tab):
-    // ID card = identification_image, photo = profile_image,
-    // attachments = other_documents + flat_attachment.
-    // Each may be a plain URL string or { id, url, active }.
     let raw: any[];
     if (columnKey === "id_card") raw = [m?.identification_image];
     else if (columnKey === "resident_photo") raw = [m?.profile_image];
@@ -183,7 +177,6 @@ const VIDEO_EXT = /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i;
 const PDF_EXT = /\.pdf(\?|#|$)/i;
 const DOC_EXT = /\.(docx?|xlsx?|csv|txt|pptx?|zip)(\?|#|$)/i;
 
-// The API sends only a URL, so infer the type the carousel needs from the extension
 const getContentType = (url: string) => {
   if (VIDEO_EXT.test(url)) return "video/mp4";
   if (PDF_EXT.test(url)) return "application/pdf";
@@ -200,7 +193,6 @@ interface MemberFilters {
   expired?: string;
 }
 
-// Filter field → its key in the page URL (?tower=1&status=active...)
 const FILTER_URL_KEYS: Record<keyof MemberFilters, string> = {
   towerId: "tower",
   flatId: "flat",
@@ -228,9 +220,9 @@ const CMSClubMembers = () => {
   const token = localStorage.getItem("token");
 
   const [searchParams, setSearchParams] = useSearchParams();
-  // The URL (?page=N) is the source of truth for the current page, so refresh/back/shared links keep it
   const parsedPage = parseInt(searchParams.get("page") || "1", 10);
-  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const currentPage =
+    Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   const [members, setMembers] = useState([]);
   const [pagination, setPagination] = useState({
@@ -251,7 +243,12 @@ const CMSClubMembers = () => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [carousel, setCarousel] = useState<{
     open: boolean;
-    attachments: { id: number; url: string; document_content_type: string; title?: string }[];
+    attachments: {
+      id: number;
+      url: string;
+      document_content_type: string;
+      title?: string;
+    }[];
     startIndex: number;
   }>({ open: false, attachments: [], startIndex: 0 });
   const [summaryData, setSummaryData] = useState({
@@ -261,7 +258,6 @@ const CMSClubMembers = () => {
     total_pending: 0,
   });
 
-  // Filters and search live in the URL too, so refresh/back/shared links keep them
   const filtersKey = (Object.values(FILTER_URL_KEYS) as string[])
     .map((key) => searchParams.get(key) || "")
     .join("|");
@@ -271,18 +267,12 @@ const CMSClubMembers = () => {
     [filtersKey]
   );
 
-  // Toolbar search box → `member_search` (matches first/last name, email,
-  // mobile or membership number). Kept apart from the modal filters so
-  // applying the modal doesn't wipe the search.
   const memberSearch = searchParams.get(SEARCH_URL_KEY) || "";
-  // What's typed in the search box (the URL only updates after the debounce)
   const [searchInputText, setSearchInputText] = useState(memberSearch);
   useEffect(() => {
-    // Back/forward navigation changed the search → show it in the box
     setSearchInputText(memberSearch);
   }, [memberSearch]);
 
-  // Shared by the list and the export so both always apply the same filters
   const buildFilterParams = (filters: MemberFilters, search = memberSearch) => {
     const params = new URLSearchParams();
 
@@ -294,14 +284,15 @@ const CMSClubMembers = () => {
       params.append("q[society_flat_society_block_id_eq]", filters.towerId);
     }
     if (filters.flatId) {
-      params.append("q[society_flat_id_in]", filters.flatId);
+      params.append("q[society_flat_id_eq]", filters.flatId);
     }
     if (filters.residentType) {
-      params.append("q[resident_type_in]", filters.residentType);
+      params.append("q[resident_type_eq]", filters.residentType);
     }
-    // Membership Status: the API only reads `status` = active | inactive | pending
-    // (Approved | Expired | Pending). Omit it to get all three.
-    if (filters.status && ["active", "inactive", "pending"].includes(filters.status)) {
+    if (
+      filters.status &&
+      ["active", "inactive", "pending"].includes(filters.status)
+    ) {
       params.append("status", filters.status);
     }
     if (filters.cardAllocated) {
@@ -314,8 +305,11 @@ const CMSClubMembers = () => {
     return params;
   };
 
-  const fetchMembers = async (page: number, filters: MemberFilters, search: string) => {
-    // Ignore responses from older requests when the user changes page/filters quickly
+  const fetchMembers = async (
+    page: number,
+    filters: MemberFilters,
+    search: string
+  ) => {
     const requestId = ++requestIdRef.current;
     try {
       setIsLoading(true);
@@ -333,7 +327,6 @@ const CMSClubMembers = () => {
       const meta = response.data?.pagination;
       const totalPagesFromApi = Math.max(1, Number(meta?.total_pages) || 1);
 
-      // Page in the URL is beyond the last page (e.g. records were deleted) — clamp it
       if (page > totalPagesFromApi) {
         handlePageChange(totalPagesFromApi, true);
         return;
@@ -360,7 +353,6 @@ const CMSClubMembers = () => {
 
   const totalPages = pagination.total_pages;
 
-  // Updating the URL triggers the fetch effect below; other query params are preserved
   const handlePageChange = (page: number, replace = false) => {
     if (page < 1 || (page > totalPages && !replace)) return;
     setSearchParams(
@@ -374,35 +366,33 @@ const CMSClubMembers = () => {
     );
   };
 
-  // Writes the filters to the URL (which triggers the fetch) and goes back to page 1
   const handleFilterApply = (filters: MemberFilters) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      (Object.keys(FILTER_URL_KEYS) as (keyof MemberFilters)[]).forEach((field) => {
-        const value = filters[field];
-        if (value) next.set(FILTER_URL_KEYS[field], value);
-        else next.delete(FILTER_URL_KEYS[field]);
-      });
+      (Object.keys(FILTER_URL_KEYS) as (keyof MemberFilters)[]).forEach(
+        (field) => {
+          const value = filters[field];
+          if (value) next.set(FILTER_URL_KEYS[field], value);
+          else next.delete(FILTER_URL_KEYS[field]);
+        }
+      );
       next.delete("page");
       return next;
     });
   };
 
-  // Summary card click → filter the list by that membership status.
-  // "Total Members" (empty status) clears the status filter; other filters are kept.
-  const handleStatusCardClick = (status: "" | "active" | "inactive" | "pending") => {
+  const handleStatusCardClick = (
+    status: "" | "active" | "inactive" | "pending"
+  ) => {
     if ((appliedFilters.status || "") === status) return;
     handleFilterApply({ ...appliedFilters, status: status || undefined });
   };
 
   const activeStatus = appliedFilters.status || "";
 
-  // Called by EnhancedTable after the user stops typing (debounced)
   const handleMemberSearch = (term: string) => {
     const nextSearch = term.trim();
     if (nextSearch === memberSearch) return;
-    // New search → back to the first page. Replace (not push) so typing
-    // doesn't flood the browser history.
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -417,8 +407,6 @@ const CMSClubMembers = () => {
 
   const handleSearchInputChange = (value: string) => {
     setSearchInputText(value);
-    // Clearing the box applies straight away (the table's debounce skips an
-    // empty value when the search came from the URL)
     if (!value.trim()) handleMemberSearch("");
   };
 
@@ -436,20 +424,28 @@ const CMSClubMembers = () => {
   const renderPaginationItems = () => {
     if (!totalPages || totalPages <= 0) return null;
 
-    // Always show first, last and current ±1. Near either end, show the first/last 4
-    // so the next page is always one click away.
-    const pages = new Set<number>([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+    const pages = new Set<number>([
+      1,
+      totalPages,
+      currentPage - 1,
+      currentPage,
+      currentPage + 1,
+    ]);
     if (currentPage <= 3) [2, 3, 4].forEach((p) => pages.add(p));
-    if (currentPage >= totalPages - 2) [totalPages - 3, totalPages - 2, totalPages - 1].forEach((p) => pages.add(p));
+    if (currentPage >= totalPages - 2)
+      [totalPages - 3, totalPages - 2, totalPages - 1].forEach((p) =>
+        pages.add(p)
+      );
 
-    const sorted = [...pages].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+    const sorted = [...pages]
+      .filter((p) => p >= 1 && p <= totalPages)
+      .sort((a, b) => a - b);
 
     const items = [];
     sorted.forEach((page, idx) => {
       const prev = sorted[idx - 1];
       if (prev !== undefined && page - prev > 1) {
         if (page - prev === 2) {
-          // A gap of exactly one page: show that page instead of "…"
           items.push(renderPageLink(prev + 1));
         } else {
           items.push(
@@ -470,8 +466,6 @@ const CMSClubMembers = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, appliedFilters, memberSearch]);
 
-  // GET /club_member_allocations/export.xlsx — same filters as the list (no
-  // pagination), one row per club member
   const handleExport = async () => {
     if (isExporting) return;
     setIsExporting(true);
@@ -567,17 +561,18 @@ const CMSClubMembers = () => {
     </Button>
   );
 
-  // Attachment columns are visible only when some row on this page has that kind of file.
-  // All columns are always passed (the table fixes its column order on mount) — only
-  // `defaultVisible` changes, which the table re-applies whenever `columns` changes.
   const attachmentPresenceKey = ATTACHMENT_COLUMN_KEYS.map((key) =>
     members.some((item) => getRowFiles(item, key).length > 0) ? "1" : "0"
   ).join("");
   const visibleColumns = useMemo(
     () =>
       columns.map((col) => {
-        const idx = ATTACHMENT_COLUMN_KEYS.indexOf(col.key as AttachmentColumnKey);
-        return idx === -1 ? col : { ...col, defaultVisible: attachmentPresenceKey[idx] === "1" };
+        const idx = ATTACHMENT_COLUMN_KEYS.indexOf(
+          col.key as AttachmentColumnKey
+        );
+        return idx === -1
+          ? col
+          : { ...col, defaultVisible: attachmentPresenceKey[idx] === "1" };
       }),
     [attachmentPresenceKey]
   );
@@ -586,7 +581,6 @@ const CMSClubMembers = () => {
     const files = getRowFiles(item, columnKey);
     if (files.length === 0) return <span className="text-gray-400">-</span>;
 
-    // Images/videos first so the cell thumbnail is a picture when one exists
     const isDoc = (type: string) => type.startsWith("application/");
     const media = files
       .map((f, idx) => ({
@@ -595,7 +589,11 @@ const CMSClubMembers = () => {
         document_content_type: getContentType(f.url),
         title: f.memberName || undefined,
       }))
-      .sort((a, b) => Number(isDoc(a.document_content_type)) - Number(isDoc(b.document_content_type)));
+      .sort(
+        (a, b) =>
+          Number(isDoc(a.document_content_type)) -
+          Number(isDoc(b.document_content_type))
+      );
     const first = media[0];
 
     return (
@@ -608,7 +606,9 @@ const CMSClubMembers = () => {
               e.stopPropagation();
               setCarousel({ open: true, attachments: media, startIndex: 0 });
             }}
-            title={media.length > 1 ? `View ${media.length} files` : "View file"}
+            title={
+              media.length > 1 ? `View ${media.length} files` : "View file"
+            }
           >
             {isDoc(first.document_content_type) ? (
               <span className="w-full h-full flex items-center justify-center text-gray-600 hover:bg-gray-50">
@@ -622,7 +622,11 @@ const CMSClubMembers = () => {
                 </span>
               </>
             ) : (
-              <img src={first.url} alt="" className="w-full h-full object-cover" />
+              <img
+                src={first.url}
+                alt=""
+                className="w-full h-full object-cover"
+              />
             )}
             {media.length > 1 && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-xs font-semibold">
@@ -827,7 +831,6 @@ const CMSClubMembers = () => {
         />
       )}
 
-      {/* Summary Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatsCard
           title="Total Members"
@@ -911,13 +914,15 @@ const CMSClubMembers = () => {
           </Pagination>
           <span className="text-sm text-gray-500">
             Showing {(currentPage - 1) * pagination.per_page + 1}–
-            {Math.min(currentPage * pagination.per_page, pagination.total_count)} of{" "}
-            {pagination.total_count}
+            {Math.min(
+              currentPage * pagination.per_page,
+              pagination.total_count
+            )}{" "}
+            of {pagination.total_count}
           </span>
         </div>
       )}
 
-      {/* Mounted only while open so each opening starts fresh at startIndex */}
       {carousel.open && (
         <ImageCarouselModal
           open={carousel.open}
