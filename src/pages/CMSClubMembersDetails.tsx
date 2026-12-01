@@ -76,6 +76,7 @@ interface ClubMember {
     other_documents?: MemberFile[];
     flat_attachment?: MemberFile | null;
     flat_attachments?: MemberFile[];
+    club_member_documents?: MemberFile[];
     avatar: string;
     emergency_contact_name?: string;
     referred_by?: string;
@@ -1478,7 +1479,7 @@ export const CMSClubMembersDetails = () => {
                                             const otherFiles = [
                                                 ...(Array.isArray(selectedMember.other_documents) ? selectedMember.other_documents : []),
                                                 ...(Array.isArray(selectedMember.flat_attachments) ? selectedMember.flat_attachments : []),
-                                                ...(selectedMember.flat_attachment ? [selectedMember.flat_attachment] : []),
+                                                ...(Array.isArray(selectedMember.club_member_documents) ? selectedMember.club_member_documents : []),
                                             ]
                                                 .filter(isLiveFile)
                                                 // same file can come in both flat_attachment and flat_attachments
