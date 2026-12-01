@@ -188,6 +188,25 @@ export const fetchAllPets = async (filters: PetFilters, search = ""): Promise<Pe
   return [first, ...rest].flatMap((r) => r.pets);
 };
 
+/** All pets of one resident (View User › Pets tab), archived ones included.
+ *  4.1 accepts any ransack filter as q[...]. */
+export const fetchPetsForUserSociety = async (userSocietyId: number | string): Promise<Pet[]> => {
+  const all: Pet[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const { data } = await client().get("/my_pets.json", {
+      params: { page, per_page: 100, include_archived: "true", "q[user_society_id_eq]": userSocietyId },
+    });
+    const list = Array.isArray(data?.my_pets) ? data.my_pets : [];
+    all.push(...list.map(normalizePet));
+    totalPages = data?.total_pages ?? 1;
+    page += 1;
+  } while (page <= totalPages && page <= 20);
+  // guard: keep only this resident even if the filter is ignored by the API
+  return all.filter((p) => !p.user_society_id || String(p.user_society_id) === String(userSocietyId));
+};
+
 // ── 4.4 Detail ──────────────────────────────────────────────────────────────
 export const fetchPet = async (id: number): Promise<Pet> => {
   const { data } = await client().get(`/my_pets/${id}.json`);
@@ -233,6 +252,7 @@ export interface NewPetInput {
   vaccination_date?: string;
   next_vaccination_date?: string;
   remarks?: string;
+  user_society_id?: number; // owner picked by the admin (get_members_list id)
   certificate?: File | null;
   photo?: File | null;
 }

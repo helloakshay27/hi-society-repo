@@ -3,11 +3,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Avatar, Box, FormControl, FormHelperText, FormLabel,
-  Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputLabel, MenuItem, Select, TextField,
+  Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, InputLabel, MenuItem, Select, TextField,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import {
-  AlertTriangle, Bird, Camera, Cat, ClipboardCheck, Dog, FileText, Loader2, PawPrint, Rabbit, Syringe, Upload, UserRound, X,
+  AlertTriangle, ExternalLink, Bird, Camera, Cat, ClipboardCheck, Dog, FileText, Loader2, PawPrint, Rabbit, Syringe, Upload, UserRound, X,
 } from "lucide-react";
 import {
   DEFAULT_BREEDS, DEFAULT_SETTINGS, Pet, PetSettings, PetType,
@@ -17,6 +17,7 @@ import {
   apiErrorMessage, apiFieldErrors, certificateState, createPet, fetchPet, fetchPetSettings, formatDate, getDueStatus, updatePet,
 } from "./petsApi";
 import { FormFooter, PageHeader, SectionCard } from "./FormLayout";
+import { OwnerMember, OwnerPicker } from "./OwnerPicker";
 
 const REGISTER_PATH = "/settings/pets";
 const PHOTO_TYPES = ["JPG", "PNG"];
@@ -188,7 +189,7 @@ const PetAvatar = styled(Avatar)(() => ({
 
 const gridSx = { display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, gap: "16px" };
 
-type ErrorKey = keyof FormState | "certificate" | "photo";
+type ErrorKey = keyof FormState | "certificate" | "photo" | "owner";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const plusOneYear = (iso: string) => {
@@ -200,6 +201,103 @@ const extOk = (file: File, types: string[]) => {
   const ext = file.name.split(".").pop()?.toUpperCase() ?? "";
   return types.includes(ext === "JPEG" ? "JPG" : ext);
 };
+// Attachment input — the same MUI outlined TextField as "Next Vaccination" (same size,
+// border, label, helper text), read-only, showing the file name with Browse / Replace / ✕ inside.
+const AttachmentField = ({
+  label, required, error, helper, file, savedName, savedUrl, onPick, onRemove, accept, inputRef, onFile,
+}: {
+  label: string;
+  required?: boolean;
+  error?: string;
+  helper?: string;
+  file: File | null;
+  savedName?: string | null;
+  savedUrl?: string | null;
+  onPick: () => void;
+  onRemove: () => void;
+  accept: string;
+  inputRef: React.RefObject<HTMLInputElement>;
+  onFile: (f?: File) => void;
+}) => {
+  const hasSaved = !file && !!savedUrl;
+  const value = file ? `${file.name} · ${sizeLabel(file.size)}` : hasSaved ? savedName || "Saved file" : "";
+  return (
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        hidden
+        accept={accept}
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <TextField
+        fullWidth
+        required={required}
+        size="small"
+        label={label}
+        value={value}
+        placeholder="No file chosen"
+        error={!!error}
+        helperText={helper}
+        onClick={() => !file && onPick()}
+        InputLabelProps={{ shrink: true }}
+        InputProps={{
+          readOnly: true,
+          sx: { cursor: file ? "default" : "pointer", "& input": { cursor: file ? "default" : "pointer", textOverflow: "ellipsis" } },
+          startAdornment: (
+            <InputAdornment position="start">
+              <FileText size={16} color={file || hasSaved ? "#1A1A18" : "#b5b3ad"} />
+            </InputAdornment>
+          ),
+          endAdornment: (
+            <InputAdornment position="end">
+              {hasSaved && (
+                <IconButton
+                  size="small"
+                  title="Open saved file"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.open(savedUrl!, "_blank");
+                  }}
+                >
+                  <ExternalLink size={14} />
+                </IconButton>
+              )}
+              {file ? (
+                <IconButton
+                  size="small"
+                  title="Remove file"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove();
+                  }}
+                >
+                  <X size={14} />
+                </IconButton>
+              ) : (
+                <IconButton
+                  size="small"
+                  title={hasSaved ? "Replace file" : "Browse"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPick();
+                  }}
+                >
+                  <Upload size={16} />
+                </IconButton>
+              )}
+            </InputAdornment>
+          ),
+        }}
+        sx={fieldStyles}
+      />
+    </>
+  );
+};
+
 const sizeLabel = (bytes: number) =>
   bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
@@ -222,13 +320,20 @@ const EMPTY: FormState = {
   vaccination_status: "", vaccination_date: "", next_vaccination_date: "", remarks: "",
 };
 
-// API field (3.1 / 422) → form field
-const API_FIELD: Record<string, ErrorKey> = {
-  pet_name: "name", pet_type: "pet_type", pet_type_other: "pet_type_other", breed: "breed", breed_other: "breed_other",
-  gender: "gender", date_of_birth: "date_of_birth", vaccination_status: "vaccination_status",
-  vaccination_date: "vaccination_date", next_vaccination_date: "next_vaccination_date",
-  certificate: "certificate", photo: "photo", remarks: "remarks",
+// Fields in the order they appear on the form — validation toasts follow this order
+const FIELD_ORDER: ErrorKey[] = [
+  "photo", "pet_type", "pet_type_other", "breed", "breed_other", "name", "date_of_birth",
+  "owner", "vaccination_status", "vaccination_date", "next_vaccination_date", "certificate",
+];
+
+// API field → name used in its toast ("Pet name can only have letters and spaces")
+const API_FIELD_LABEL: Record<string, string> = {
+  pet_name: "pet name", pet_type: "pet type", pet_type_other: "pet type", breed: "breed", breed_other: "breed",
+  gender: "gender", date_of_birth: "date of birth", vaccination_status: "vaccination status",
+  vaccination_date: "date of vaccination", next_vaccination_date: "next vaccination", certificate: "certificate",
+  photo: "photo", remarks: "remarks", user_society_id: "owner",
 };
+
 
 // Sheet 2 · "Add a pet" — the fields the resident app captures, entered by the admin on web
 export const AddPetPage = () => {
@@ -245,6 +350,7 @@ export const AddPetPage = () => {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [owner, setOwner] = useState<OwnerMember | null>(null); // create: picked from get_members_list
   const certInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
 
@@ -272,6 +378,22 @@ export const AddPetPage = () => {
               remarks: pet.remarks || "",
             });
             setPhotoPreview(pet.photo_url || null);
+            if (pet.user_society_id) {
+              const [first, ...rest] = (pet.owner_name || "").split(" ");
+              setOwner({
+                id: pet.user_society_id,
+                id_user: pet.owner_id ?? 0,
+                firstname: first || "",
+                lastname: rest.join(" "),
+                email: "",
+                mobile: pet.mobile || "",
+                flat: pet.tower_flat || "",
+                block: "",
+                roles: pet.resident_role ? [pet.resident_role] : [],
+                key: String(pet.user_society_id),
+                searchText: "",
+              });
+            }
           })
           .catch((err) => {
             toast.error(apiErrorMessage(err, "Could not load the pet"));
@@ -332,11 +454,13 @@ export const AddPetPage = () => {
   const onCertificate = (file?: File) => {
     if (!file) return;
     if (!extOk(file, settings.certificate_file_types)) {
-      setErrors((e) => ({ ...e, certificate: `Only ${settings.certificate_file_types.join(", ")} files` }));
+      const msg = `Certificate must be a ${settings.certificate_file_types.join(" / ")} file`;
+      toast.error(msg);
       return;
     }
     if (file.size > settings.certificate_max_mb * 1024 * 1024) {
-      setErrors((e) => ({ ...e, certificate: `File must be ${settings.certificate_max_mb} MB or smaller` }));
+      const msg = `Certificate must be ${settings.certificate_max_mb} MB or smaller (this file is ${sizeLabel(file.size)})`;
+      toast.error(msg);
       return;
     }
     setCertificate(file);
@@ -346,11 +470,13 @@ export const AddPetPage = () => {
   const onPhoto = (file?: File) => {
     if (!file) return;
     if (!extOk(file, PHOTO_TYPES)) {
-      setErrors((e) => ({ ...e, photo: "Only JPG or PNG photos" }));
+      const msg = "Pet photo must be a JPG or PNG image";
+      toast.error(msg);
       return;
     }
     if (file.size > PHOTO_MAX_MB * 1024 * 1024) {
-      setErrors((e) => ({ ...e, photo: `Photo must be ${PHOTO_MAX_MB} MB or smaller` }));
+      const msg = `Pet photo must be ${PHOTO_MAX_MB} MB or smaller (this file is ${sizeLabel(file.size)})`;
+      toast.error(msg);
       return;
     }
     if (photoPreview?.startsWith("blob:")) URL.revokeObjectURL(photoPreview);
@@ -375,25 +501,25 @@ export const AddPetPage = () => {
   const validate = () => {
     const e: Partial<Record<ErrorKey, string>> = {};
     const today = todayIso();
-    if (!form.pet_type) e.pet_type = "Choose a pet type";
-    if (form.pet_type === "Other" && !form.pet_type_other.trim()) e.pet_type_other = "Tell us the pet type";
-    if (form.pet_type && form.pet_type !== "Other" && !form.breed) e.breed = "Choose a breed";
+    if (!owner) e.owner = "Select the owner";
+    if (!form.pet_type) e.pet_type = "Select the pet type";
+    if (form.pet_type === "Other" && !form.pet_type_other.trim()) e.pet_type_other = "Enter the pet type";
+    if (form.pet_type && form.pet_type !== "Other" && !form.breed) e.breed = "Select the breed";
     if ((form.pet_type === "Other" || form.breed === "Other") && !form.breed_other.trim()) e.breed_other = "Enter the breed";
     if (!form.name.trim()) e.name = "Enter the pet name";
-    else if (!/^[A-Za-z ]+$/.test(form.name.trim())) e.name = "Letters and spaces only";
-    if (form.date_of_birth && form.date_of_birth > today) e.date_of_birth = "Can't be in the future";
-    if (!form.vaccination_status) e.vaccination_status = "Choose a vaccination status";
+    else if (!/^[A-Za-z ]+$/.test(form.name.trim())) e.name = "Pet name can only have letters and spaces";
+    if (form.date_of_birth && form.date_of_birth > today) e.date_of_birth = "Date of birth can't be in the future";
+    if (!form.vaccination_status) e.vaccination_status = "Select the vaccination status";
     if (vaccinated) {
       if (!form.vaccination_date) e.vaccination_date = "Enter the date of vaccination";
-      else if (form.vaccination_date > today) e.vaccination_date = "Can't be in the future";
+      else if (form.vaccination_date > today) e.vaccination_date = "Date of vaccination can't be in the future";
       if (!form.next_vaccination_date) e.next_vaccination_date = "Enter the next vaccination date";
       else if (form.vaccination_date && form.next_vaccination_date <= form.vaccination_date)
-        e.next_vaccination_date = "Must be after the date of vaccination";
+        e.next_vaccination_date = "Next vaccination must be after the date of vaccination";
       if (settings.certificate_mandatory && !hasCertificate) e.certificate = "Upload the vaccination certificate";
     }
     if (settings.photo_mandatory && !hasPhoto) e.photo = "Add a photo of the pet";
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    return e; // no field highlight — every problem is shown as its own toast
   };
 
   const handleSave = async () => {
@@ -405,8 +531,12 @@ export const AddPetPage = () => {
       toast.error("Society rules don't allow adding a pet that is not vaccinated");
       return;
     }
-    if (!validate()) {
-      toast.error("Please fix the highlighted fields");
+    // validation shows as a toast, one field at a time in the order the fields appear on the form;
+    // fix it and submit again to see the next one (no field highlight)
+    const found = validate();
+    const first = FIELD_ORDER.map((k) => found[k]).find(Boolean);
+    if (first) {
+      toast.error(first);
       return;
     }
 
@@ -438,27 +568,23 @@ export const AddPetPage = () => {
           remarks: form.remarks.trim(),
           pet_type_other: form.pet_type === "Other" ? form.pet_type_other.trim() : "",
           breed_other: form.pet_type === "Other" || form.breed === "Other" ? form.breed_other.trim() : "",
+          user_society_id: owner?.id, // members list top-level "id" (user society), always sent
         });
         toast.success(`${pet.name || form.name.trim()} updated`);
         navigate(`/settings/pets/${existing.id}`);
       } else {
-        const pet = await createPet(fields);
+        const pet = await createPet({ ...fields, user_society_id: owner?.id });
         toast.success(`${pet.name || form.name.trim()} added${pet.pet_code ? ` (${pet.pet_code})` : ""}`);
-        navigate(pet.id ? `/settings/pets/${pet.id}` : REGISTER_PATH);
+        navigate(REGISTER_PATH);
       }
     } catch (error) {
-      // 422 → show each message under its field; "base" (e.g. max pets per flat) as a toast
+      // 422 → toast the first field message (one at a time, like the form checks); anything else → one toast
       const fieldErrors = apiFieldErrors(error);
-      const mapped: Partial<Record<ErrorKey, string>> = {};
-      Object.entries(fieldErrors).forEach(([k, v]) => {
-        const key = API_FIELD[k];
-        if (key) mapped[key] = v.charAt(0).toUpperCase() + v.slice(1);
-      });
-      if (Object.keys(mapped).length) setErrors((e) => ({ ...e, ...mapped }));
-      toast.error(
-        fieldErrors.base ||
-          apiErrorMessage(error, isEdit ? "Could not update the pet. Please try again." : "Could not add the pet. Please try again.")
+      const messages = Object.entries(fieldErrors).map(([k, v]) =>
+        k === "base" ? v : `${(API_FIELD_LABEL[k] ?? k.replace(/_/g, " ")).replace(/^./, (c) => c.toUpperCase())} ${v}`
       );
+      if (messages.length) toast.error(messages[0]);
+      else toast.error(apiErrorMessage(error, isEdit ? "Could not update the pet. Please try again." : "Could not add the pet. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -472,7 +598,8 @@ export const AddPetPage = () => {
     );
   }
 
-  const err = (key: ErrorKey) => ({ error: !!errors[key], helperText: errors[key] });
+  // red border only — validation text is shown as a toast
+  const err = (key: ErrorKey) => ({ error: !!errors[key] });
 
   // PT-19 — same rule the register uses
   const dueStatusPreview = getDueStatus(
@@ -514,9 +641,9 @@ export const AddPetPage = () => {
       <SectionCard icon={PawPrint} title="Pet Details">
         <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: "24px", pt: 1 }}>
           {/* Photo — PT-18 */}
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", flexShrink: 0, width: { md: 160 } }}>
             <Box sx={{ position: "relative" }}>
-              <PetAvatar>
+              <PetAvatar sx={errors.photo ? { borderColor: "#d32f2f" } : undefined}>
                 {photoPreview ? (
                   <img src={photoPreview} alt="Pet" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
                 ) : (
@@ -553,8 +680,13 @@ export const AddPetPage = () => {
               </IconButton>
             </Box>
             <CameraDialog open={cameraOpen} onClose={() => setCameraOpen(false)} onCapture={onPhoto} />
-            <Box sx={{ fontSize: "12px", color: errors.photo ? "#d32f2f" : "#888780", textAlign: "center", maxWidth: 150 }}>
-              {errors.photo || `Pet photo${settings.photo_mandatory ? " *" : ""} · JPG / PNG, up to ${PHOTO_MAX_MB} MB`}
+            <Box sx={{ textAlign: "center", maxWidth: 160 }}>
+              <Box sx={{ fontSize: "13px", fontWeight: 500, color: errors.photo ? "#d32f2f" : "#1A1A18" }}>
+                Pet Photo{settings.photo_mandatory && <span style={{ color: "#1A1A18" }}> *</span>}
+              </Box>
+              <Box sx={{ fontSize: "12px", color: errors.photo ? "#d32f2f" : "#888780", mt: "2px" }}>
+                {`JPG / PNG, up to ${PHOTO_MAX_MB} MB`}
+              </Box>
             </Box>
           </Box>
 
@@ -565,7 +697,6 @@ export const AddPetPage = () => {
               <Box sx={{ maxWidth: 560 }}>
                 <TileSelector options={allowedTypes} value={form.pet_type} onChange={pickType} error={!!errors.pet_type} />
               </Box>
-              {errors.pet_type && <FormHelperText>{errors.pet_type}</FormHelperText>}
             </FormControl>
 
             {form.pet_type === "Other" && (
@@ -596,7 +727,6 @@ export const AddPetPage = () => {
                     <MenuItem key={b} value={b}>{b}</MenuItem>
                   ))}
                 </Select>
-                {errors.breed && <FormHelperText>{errors.breed}</FormHelperText>}
               </FormControl>
             )}
 
@@ -648,10 +778,18 @@ export const AddPetPage = () => {
         </Box>
       </SectionCard>
 
-      {/* A. Owner — PT-02 … PT-05: never sent; the API tags the logged-in user's society, flat and mobile */}
+      {/* A. Owner — PT-02 … PT-05. Pick a member (get_members_list); its top-level "id" is sent as
+          my_pet[user_society_id] on create and edit. The API fills name, role, tower / flat and mobile. */}
       <SectionCard icon={UserRound} title="Owner Details">
-        <Box sx={{ pt: 1, fontSize: "13.5px", color: "rgba(26,26,24,.68)" }}>
-          Owner name, role, tower / flat and mobile are filled in automatically from the logged-in user’s flat.
+        <Box sx={{ pt: 1 }}>
+          <OwnerPicker
+            value={owner}
+            onChange={(m) => {
+              setOwner(m);
+              setErrors((e) => ({ ...e, owner: undefined }));
+            }}
+            error={errors.owner}
+          />
         </Box>
       </SectionCard>
 
@@ -668,7 +806,6 @@ export const AddPetPage = () => {
                 error={!!errors.vaccination_status}
               />
             </Box>
-            {errors.vaccination_status && <FormHelperText>{errors.vaccination_status}</FormHelperText>}
           </FormControl>
 
           {vaccinated && (
@@ -681,7 +818,7 @@ export const AddPetPage = () => {
                 inputProps={{ max: todayIso() }}
                 sx={fieldStyles}
                 error={!!errors.vaccination_date}
-                helperText={errors.vaccination_date || (form.vaccination_status === "Partially" ? "Date of the latest dose" : undefined)}
+                helperText={form.vaccination_status === "Partially" ? "Date of the latest dose" : undefined}
               />
               <TextField
                 fullWidth required size="small" type="date" label="Next Vaccination"
@@ -694,65 +831,26 @@ export const AddPetPage = () => {
               />
 
               {/* PT-16 certificate */}
-              <Box>
-                <input
-                  ref={certInput}
-                  type="file"
-                  hidden
-                  accept={settings.certificate_file_types.map((t) => (t === "JPG" ? ".jpg,.jpeg" : `.${t.toLowerCase()}`)).join(",")}
-                  onChange={(e) => {
-                    onCertificate(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-                {certificate ? (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: "10px", border: "1px solid #ddd", borderRadius: "4px", px: 1.5, height: 40 }}>
-                    <FileText size={16} color="#1A1A18" />
-                    <Box sx={{ minWidth: 0, flex: 1, fontSize: "13px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {certificate.name} <span style={{ color: "#888780" }}>· {sizeLabel(certificate.size)}</span>
-                    </Box>
-                    <IconButton size="small" onClick={() => setCertificate(null)} title="Remove certificate">
-                      <X size={14} />
-                    </IconButton>
-                  </Box>
-                ) : isEdit && existing?.certificate_url ? (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: "10px", border: "1px solid #ddd", borderRadius: "4px", px: 1.5, height: 40 }}>
-                    <FileText size={16} color="#1A1A18" />
-                    <a
-                      href={existing.certificate_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="min-w-0 flex-1 truncate text-[13px] text-[#1A1A18] hover:underline"
-                      title="Open saved certificate"
-                    >
-                      {existing.certificate_name || "Saved certificate"}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => certInput.current?.click()}
-                      className="shrink-0 text-[12px] font-semibold text-[#1A1A18] hover:underline"
-                    >
-                      Replace
-                    </button>
-                  </Box>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => certInput.current?.click()}
-                    className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded border bg-white text-sm text-[#1A1A18] hover:border-[#1A1A18] ${errors.certificate ? "border-[#d32f2f]" : "border-[#ddd]"}`}
-                  >
-                    <Upload size={16} /> Vaccination Certificate{settings.certificate_mandatory ? " *" : ""}
-                  </button>
-                )}
-                <FormHelperText error={!!errors.certificate} sx={{ mx: "14px" }}>
-                  {errors.certificate ||
-                    (isEdit && existing?.certificate_status === "Rejected" && !certificate
-                      ? `Rejected${existing.certificate_reject_reason ? `: ${existing.certificate_reject_reason}` : ""} — upload a new certificate`
-                      : form.vaccination_status === "Partially"
+              <AttachmentField
+                label="Vaccination Certificate"
+                required={settings.certificate_mandatory}
+                error={errors.certificate}
+                helper={
+                  isEdit && existing?.certificate_status === "Rejected" && !certificate
+                    ? `Rejected${existing.certificate_reject_reason ? `: ${existing.certificate_reject_reason}` : ""} — upload a new certificate`
+                    : form.vaccination_status === "Partially"
                       ? "Upload the latest certificate. Add remaining doses later from My pets."
-                      : `${settings.certificate_file_types.join(" / ")}, up to ${settings.certificate_max_mb} MB`)}
-                </FormHelperText>
-              </Box>
+                      : `${settings.certificate_file_types.join(" / ")}, up to ${settings.certificate_max_mb} MB`
+                }
+                file={certificate}
+                savedName={isEdit ? existing?.certificate_name : null}
+                savedUrl={isEdit ? existing?.certificate_url : null}
+                onPick={() => certInput.current?.click()}
+                onRemove={() => setCertificate(null)}
+                accept={settings.certificate_file_types.map((t) => (t === "JPG" ? ".jpg,.jpeg" : `.${t.toLowerCase()}`)).join(",")}
+                inputRef={certInput}
+                onFile={onCertificate}
+              />
             </>
           )}
 
@@ -775,7 +873,7 @@ export const AddPetPage = () => {
       </SectionCard>
 
       {/* E. System — PT-01, PT-19 … PT-23 are set by the API */}
-      <SectionCard
+      {/* <SectionCard
         icon={ClipboardCheck}
         title="Status"
         hint={isEdit ? "Statuses change only through the actions on the pet details page" : "Filled automatically when the pet is added"}
@@ -810,14 +908,14 @@ export const AddPetPage = () => {
             <TextField fullWidth size="small" label="Last Updated" value={formatDate(existing?.updated_at)} disabled sx={fieldStyles} />
           )}
         </Box>
-      </SectionCard>
+      </SectionCard> */}
 
       <FormFooter
         onCancel={() => navigate(backPath)}
         onSave={handleSave}
         saving={saving}
-        saveLabel={isEdit ? "Save" : "Submit"}
-        savingLabel={isEdit ? "Saving..." : "Submitting..."}
+        saveLabel={isEdit ? "Update" : "Submit"}
+        savingLabel={isEdit ? "Updating..." : "Submitting..."}
       />
     </Box>
   );

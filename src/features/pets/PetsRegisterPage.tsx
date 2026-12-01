@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
-  BellRing, Bird, Cat, CheckCircle2, Clock, Dog, Edit, Eye, FileDown, Home,
+  BellRing, Bird, Cat, CheckCircle2, Clock, Dog, FileDown, Home,
   PawPrint, Plus, Rabbit, Settings2, ShieldAlert, Syringe, X, XCircle,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,8 +16,6 @@ import { fieldStyles, menuProps } from "@/components/ticket-management/fieldStyl
 import { StatsCard } from "@/components/StatsCard";
 import { SelectionPanel } from "@/components/water-asset-details/PannelTab";
 import { getFullUrl } from "@/config/apiConfig";
-import { EnhancedTable } from "@/components/enhanced-table/EnhancedTable";
-import { ColumnConfig } from "@/hooks/useEnhancedTable";
 import {
   CERTIFICATE_STATUSES, DEFAULT_SETTINGS, DUE_STATUSES, EMPTY_FILTERS, PET_TYPES, Pet,
   PetFilters, PetSettings, REGISTRATION_STATUSES, VACCINATION_STATUSES,
@@ -26,49 +24,12 @@ import {
   EMPTY_DASHBOARD, PetDashboard, apiErrorMessage, certificateState, daysToNextDose, fetchAllPets,
   fetchDashboard, fetchPetSettings, fetchPets, formatDate, getDueStatus,
 } from "./petsApi";
-import { PetPhoto, Tag } from "./PetTags";
+import { PetsTable, breedLabel, petTypeLabel } from "./PetsTable";
 import { RemindOwnerModal } from "./RemindOwnerModal";
 
 const PER_PAGE = 20;
 
-// Columns in the order of sheet 7 "Sample admin register" (AR-09 … AR-19).
-// Actions + SR.NO first, as on Manage Users. Extra register fields are hidden
-// by default and can be switched on from the column menu.
-const COLUMNS: ColumnConfig[] = [
-  { key: "actions", label: "Actions", sortable: false, hideable: false, draggable: false },
-  { key: "srNo", label: "SR.NO", sortable: false, hideable: false, draggable: false },
-  { key: "pet_code", label: "Pet ID", sortable: true, hideable: false, draggable: true },
-  { key: "name", label: "Pet name", sortable: true, hideable: false, draggable: true },
-  { key: "pet_type_label", label: "Pet type", sortable: true, hideable: true, draggable: true },
-  { key: "breed_label", label: "Breed", sortable: true, hideable: true, draggable: true },
-  { key: "owner_name", label: "Owner", sortable: true, hideable: true, draggable: true },
-  { key: "resident_role", label: "Role", sortable: true, hideable: true, draggable: true },
-  { key: "tower_flat", label: "Tower · flat", sortable: true, hideable: true, draggable: true },
-  { key: "vaccination_status", label: "Vaccinated?", sortable: true, hideable: true, draggable: true },
-  { key: "vaccination_date", label: "Date of vaccination", sortable: true, hideable: true, draggable: true },
-  { key: "next_vaccination_date", label: "Next vaccination", sortable: true, hideable: true, draggable: true },
-  { key: "certificate_name", label: "Certificate", sortable: true, hideable: true, draggable: true },
-  { key: "has_photo", label: "Photo", sortable: true, hideable: true, draggable: true },
-  { key: "days", label: "Days to next dose", sortable: true, hideable: true, draggable: true },
-  { key: "due", label: "Due status", sortable: true, hideable: true, draggable: true },
-  { key: "certificate_state", label: "Certificate status", sortable: true, hideable: true, draggable: true, defaultVisible: false },
-  { key: "last_reminder_sent", label: "Last reminder sent", sortable: true, hideable: true, draggable: true, defaultVisible: false },
-  { key: "registration_status", label: "Status", sortable: true, hideable: true, draggable: true, defaultVisible: false },
-];
-
 const REMINDABLE = new Set(["Due soon", "Overdue", "Not vaccinated"]);
-
-type Row = Pet & {
-  due: ReturnType<typeof getDueStatus>;
-  days: number | null;
-  pet_type_label: string;
-  breed_label: string;
-  has_photo: "Yes" | "No";
-  certificate_state: string;
-};
-
-const petTypeLabel = (p: Pet) => (p.pet_type === "Other" ? p.pet_type_other || "Other" : p.pet_type);
-const breedLabel = (p: Pet) => (p.breed === "Other" ? p.breed_other || "Other" : p.breed);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -81,8 +42,9 @@ export const PetsRegisterPage = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // ?search=… pre-fills the search (e.g. "View all" from View User › Pets)
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") || "");
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [filters, setFilters] = useState<PetFilters>(EMPTY_FILTERS);
   const [draftFilters, setDraftFilters] = useState<PetFilters>(EMPTY_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
@@ -147,20 +109,6 @@ export const PetsRegisterPage = () => {
     setPage(1);
     setSelected([]);
   }, [filters, debouncedSearch]);
-
-  const rows: Row[] = useMemo(
-    () =>
-      pets.map((p) => ({
-        ...p,
-        due: getDueStatus(p, settings.due_soon_window),
-        days: p.vaccination_status === "Not taken" ? null : daysToNextDose(p),
-        pet_type_label: petTypeLabel(p),
-        breed_label: breedLabel(p),
-        has_photo: p.photo_url ? ("Yes" as const) : ("No" as const),
-        certificate_state: certificateState(p),
-      })),
-    [pets, settings.due_soon_window]
-  );
 
   // breed filter options follow the pet type picked in the filter dialog
   const draftBreedOptions = useMemo(() => {
@@ -266,97 +214,8 @@ export const PetsRegisterPage = () => {
     }
   };
 
-  // ── Table cells ────────────────────────────────────────────────────────────
-  const renderCell = (r: Row, key: string) => {
-    switch (key) {
-      case "actions":
-        return (
-          <div className="flex items-center justify-center gap-2" data-actions>
-            <button onClick={() => navigate(`/settings/pets/${r.id}`)} className="rounded p-1 hover:bg-gray-100" title="View">
-              <Eye className="h-4 w-4 text-[#1A1A1A]" />
-            </button>
-            {r.registration_status !== "Archived" && (
-              <button onClick={() => navigate(`/settings/pets/edit/${r.id}`)} className="rounded p-1 hover:bg-gray-100" title="Edit">
-                <Edit className="h-4 w-4 !text-[#1A1A1A]" />
-              </button>
-            )}
-            {canRemind(r) && (
-              <button onClick={() => setRemindPets([r])} className="rounded p-1 hover:bg-gray-100" title="Remind owner">
-                <BellRing className="h-4 w-4 text-[#1A1A1A]" />
-              </button>
-            )}
-          </div>
-        );
-      case "srNo":
-        return <span className="text-sm font-medium text-gray-600">{(page - 1) * PER_PAGE + rows.indexOf(r) + 1}</span>;
-      case "pet_code":
-        return <span className="whitespace-nowrap">{r.pet_code}</span>;
-      case "name":
-        return (
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <PetPhoto pet={r} size={28} />
-            <span className="font-medium">{r.name}</span>
-          </div>
-        );
-      case "pet_type_label":
-        return r.pet_type_label;
-      case "breed_label":
-        return <span className="whitespace-nowrap">{r.breed_label || "—"}</span>;
-      case "owner_name":
-        return <span className="whitespace-nowrap">{r.owner_name || "—"}</span>;
-      case "resident_role":
-        return <span className="whitespace-nowrap">{r.resident_role || "—"}</span>;
-      case "tower_flat":
-        return <span className="whitespace-nowrap">{r.tower_flat || "—"}</span>;
-      case "vaccination_status":
-        return <span className="whitespace-nowrap">{r.vaccination_status}</span>;
-      case "vaccination_date":
-        return <span className="whitespace-nowrap">{r.vaccination_date ? formatDate(r.vaccination_date) : ""}</span>;
-      case "next_vaccination_date":
-        return <span className="whitespace-nowrap">{r.next_vaccination_date ? formatDate(r.next_vaccination_date) : ""}</span>;
-      case "certificate_name":
-        if (!r.certificate_url) return r.vaccination_status === "Not taken" ? "" : <Tag value="Missing" />;
-        return (
-          <a
-            href={r.certificate_url}
-            target="_blank"
-            rel="noreferrer"
-            data-actions
-            title={r.certificate_name || "Certificate"}
-            className="inline-block max-w-[180px] truncate align-middle text-[#1A1A18] hover:text-[#da7756] hover:underline"
-          >
-            {r.certificate_name || "Certificate"}
-          </a>
-        );
-      case "has_photo":
-        return r.photo_url ? (
-          <a href={r.photo_url} target="_blank" rel="noreferrer" data-actions className="hover:text-[#da7756] hover:underline">
-            Yes
-          </a>
-        ) : (
-          "No"
-        );
-      case "days":
-        return r.days === null ? (
-          ""
-        ) : (
-          <span className={`block text-right tabular-nums ${r.days < 0 ? "font-semibold text-[#9b2c37]" : ""}`}>{r.days}</span>
-        );
-      case "due":
-        return <Tag value={r.due} />;
-      case "certificate_state":
-        return <Tag value={r.certificate_state} />;
-      case "last_reminder_sent":
-        return formatDate(r.last_reminder_sent);
-      case "registration_status":
-        return <Tag value={r.registration_status} />;
-      default:
-        return null;
-    }
-  };
-
   const remindSelected = () => {
-    const chosen = rows.filter((r) => selected.includes(String(r.id)));
+    const chosen = pets.filter((r) => selected.includes(String(r.id)));
     const eligible = chosen.filter(canRemind);
     if (!eligible.length) {
       toast.error("None of the selected pets are Due soon, Overdue or Not vaccinated");
@@ -432,13 +291,13 @@ export const PetsRegisterPage = () => {
               setShowActionPanel(false);
               setSelected([]);
             }}
-            actions={[
-              { label: "Pet Settings", icon: Settings2, onClick: () => navigate("/settings/pets/settings") },
-              ...(settings.reminders_enabled && selected.length > 0
-                ? [{ label: "Remind Owners", icon: BellRing, onClick: remindSelected }]
-                : []),
-              { label: "Export PDF", icon: FileDown, onClick: exportPdf, loading: exporting === "pdf" },
-            ]}
+            // actions={[
+            //   { label: "Pet Settings", icon: Settings2, onClick: () => navigate("/settings/pets/settings") },
+            //   ...(settings.reminders_enabled && selected.length > 0
+            //     ? [{ label: "Remind Owners", icon: BellRing, onClick: remindSelected }]
+            //     : []),
+            //   { label: "Export PDF", icon: FileDown, onClick: exportPdf, loading: exporting === "pdf" },
+            // ]}
           />
         )}
 
@@ -452,51 +311,54 @@ export const PetsRegisterPage = () => {
         )}
 
         <div className="">
-          <EnhancedTable
-            data={rows}
-            columns={COLUMNS}
-            renderCell={renderCell}
-            storageKey="pets_register_v2"
-            getItemId={(r) => String(r.id)}
-            selectable={true}
-            enableSelection={true}
-            selectedItems={selected}
-            onSelectAll={(checked) => setSelected(checked ? rows.map((r) => String(r.id)) : [])}
-            onSelectItem={(id, checked) => setSelected((s) => (checked ? [...s, id] : s.filter((x) => x !== id)))}
-            selectAllLabel="Select all pets"
-            searchTerm={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="Search pet, owner, flat or pet ID"
-            disableClientSearch
-            onFilterClick={() => {
-              setDraftFilters(filters);
-              setShowFilters(true);
-            }}
-            enableExport={true}
-            handleExport={() => exportExcel()}
-            onRowClick={(r) => navigate(`/settings/pets/${r.id}`)}
-            pagination={true}
-            manualPagination={true}
-            pageSize={PER_PAGE}
-            currentPage={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            leftActions={
-              <Button
-                size="sm"
-                variant="ghost"
-                className="btn-primary h-9 px-4 text-sm font-medium"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowActionPanel(true);
-                }}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Action
-              </Button>
-            }
+          <PetsTable
+            pets={pets}
+            dueSoonWindow={settings.due_soon_window}
             loading={loading}
+            storageKey="pets_register_v2"
+            srNoOffset={(page - 1) * PER_PAGE}
+            canRemind={canRemind}
+            onRemind={(p) => setRemindPets([p])}
             emptyMessage={activeFilterCount || search ? "No pets match these filters" : "No pets registered yet"}
+            tableProps={{
+              selectable: true,
+              enableSelection: true,
+              selectedItems: selected,
+              onSelectAll: (checked: boolean) => setSelected(checked ? pets.map((r) => String(r.id)) : []),
+              onSelectItem: (id: string, checked: boolean) =>
+                setSelected((cur) => (checked ? [...cur, id] : cur.filter((x) => x !== id))),
+              selectAllLabel: "Select all pets",
+              searchTerm: search,
+              onSearchChange: setSearch,
+              searchPlaceholder: "Search pet, owner, flat or pet ID",
+              disableClientSearch: true,
+              onFilterClick: () => {
+                setDraftFilters(filters);
+                setShowFilters(true);
+              },
+              enableExport: true,
+              handleExport: () => exportExcel(),
+              pagination: true,
+              manualPagination: true,
+              pageSize: PER_PAGE,
+              currentPage: page,
+              totalPages,
+              onPageChange: setPage,
+              leftActions: (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="btn-primary h-9 px-4 text-sm font-medium"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowActionPanel(true);
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Action
+                </Button>
+              ),
+            }}
           />
         </div>
       </div>

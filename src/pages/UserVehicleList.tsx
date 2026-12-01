@@ -3,8 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Plus,
-  Eye,
-  Pencil,
   Car,
   Bike,
   Truck,
@@ -16,41 +14,21 @@ import {
   SquareParking,
 } from "lucide-react";
 import { toast } from "sonner";
-import { EnhancedTable } from "@/components/enhanced-table/EnhancedTable";
-import { ColumnConfig } from "@/hooks/useEnhancedTable";
+import { VehiclesTable } from "@/components/user-vehicles/VehiclesTable";
 import { Button } from "@/components/ui/button";
 import { StatsCard } from "@/components/StatsCard";
 import {
-  ApiVehicle,
   fetchVehicleDashboard,
   fetchVehicles,
 } from "@/services/userVehicleApi";
-import { PARKING_STYLES, RC_STYLES } from "./userVehicleStyles";
 
 const PER_PAGE = 20;
-
-const columns: ColumnConfig[] = [
-  { key: "srNo", label: "Sr No", sortable: false, hideable: true, draggable: true },
-  { key: "vehicle_code", label: "Vehicle ID", sortable: true, hideable: true, draggable: true },
-  { key: "registration_number", label: "Registration no.", sortable: true, hideable: true, draggable: true },
-  { key: "vehicle_type", label: "Type", sortable: true, hideable: true, draggable: true },
-  { key: "electric", label: "EV", sortable: true, hideable: true, draggable: true },
-  { key: "make", label: "Make", sortable: true, hideable: true, draggable: true },
-  { key: "model", label: "Model", sortable: true, hideable: true, draggable: true },
-  { key: "display_colour", label: "Colour", sortable: true, hideable: true, draggable: true },
-  { key: "owner_name", label: "Owner", sortable: true, hideable: true, draggable: true },
-  { key: "role", label: "Role", sortable: true, hideable: true, draggable: true },
-  { key: "tower_flat", label: "Tower · flat", sortable: true, hideable: true, draggable: true },
-  { key: "rc_status", label: "RC", sortable: true, hideable: true, draggable: true },
-  { key: "slot", label: "Parking slot no.", sortable: false, hideable: true, draggable: true },
-  { key: "parking_status", label: "Parking status", sortable: true, hideable: true, draggable: true },
-  { key: "vehicle_status", label: "Status", sortable: true, hideable: true, draggable: true },
-];
 
 const UserVehicleList: React.FC = () => {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
+  // ?search=… pre-fills the search (e.g. "View in User Vehicles" from View User › Vehicles)
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") || "");
 
   const { data: dash } = useQuery({
     queryKey: ["user-vehicles-dashboard"],
@@ -83,33 +61,6 @@ const UserVehicleList: React.FC = () => {
     { icon: SquareParking, label: "Free allotted slots", value: dash?.free_allotted_slots },
   ];
 
-  const renderCell = (item: ApiVehicle, columnKey: string, index: number) => {
-    switch (columnKey) {
-      case "srNo":
-        return <span>{(page - 1) * PER_PAGE + index + 1}</span>;
-      case "vehicle_code":
-        return <span className="font-semibold text-gray-900">{item.vehicle_code}</span>;
-      case "registration_number":
-        return <span className="font-medium tracking-wide">{item.registration_number}</span>;
-      case "electric":
-        return <span className="text-sm text-gray-700">{item.electric ? "Yes" : "No"}</span>;
-      case "rc_status":
-        return <span className={`font-semibold ${RC_STYLES[item.rc_status] ?? ""}`}>{item.rc_status}</span>;
-      case "slot":
-        return <span className="text-sm text-gray-700">{item.parking_slot?.slot_name ?? "—"}</span>;
-      case "parking_status":
-        return (
-          <span
-            className={`inline-block rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${PARKING_STYLES[item.parking_status] ?? ""}`}
-          >
-            {item.parking_status}
-          </span>
-        );
-      default:
-        return <span className="text-sm text-gray-700">{String(item[columnKey as keyof ApiVehicle] ?? "—")}</span>;
-    }
-  };
-
   return (
     <div className="p-6">
       <div className="mb-4">
@@ -132,57 +83,35 @@ const UserVehicleList: React.FC = () => {
           );
         })}
       </div>
-      <EnhancedTable
-        data={rows}
-        columns={columns}
-        renderCell={renderCell}
-        renderActions={(item: ApiVehicle) => (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
-              title="View details"
-              onClick={() => navigate(`/settings/user-vehicles/${item.id}`)}
-            >
-              <Eye className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
-              title="Edit"
-              onClick={() => navigate(`/settings/user-vehicles/${item.id}/edit`)}
-            >
-              <Pencil className="w-4 h-4" />
-            </Button>
-          </div>
-        )}
-        onRowClick={(item: ApiVehicle) => navigate(`/settings/user-vehicles/${item.id}`)}
-        storageKey="user-vehicles-table"
-        enableGlobalSearch={true}
-        onGlobalSearch={(term: string) => {
-          setSearch(term);
-          setPage(1);
-        }}
-        searchPlaceholder="Search by vehicle ID, registration, owner, flat or slot..."
-        emptyMessage="No vehicles found"
+      <VehiclesTable
+        vehicles={rows}
         loading={isLoading}
-        pagination={true}
-        manualPagination={true}
-        pageSize={PER_PAGE}
-        currentPage={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        leftActions={
-          <Button
-            className="bg-[#C72030] hover:bg-[#C72030]/90 text-white h-9 px-4 text-sm font-medium"
-            onClick={() => navigate("/settings/user-vehicles/add")}
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Add Vehicle
-          </Button>
-        }
+        storageKey="user-vehicles-table"
+        srNoOffset={(page - 1) * PER_PAGE}
+        tableProps={{
+          enableGlobalSearch: true,
+          searchTerm: search,
+          onGlobalSearch: (term: string) => {
+            setSearch(term);
+            setPage(1);
+          },
+          searchPlaceholder: "Search by vehicle ID, registration, owner, flat or slot...",
+          pagination: true,
+          manualPagination: true,
+          pageSize: PER_PAGE,
+          currentPage: page,
+          totalPages,
+          onPageChange: setPage,
+          leftActions: (
+            <Button
+              className="bg-[#C72030] hover:bg-[#C72030]/90 text-white h-9 px-4 text-sm font-medium"
+              onClick={() => navigate("/settings/user-vehicles/add")}
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Add Vehicle
+            </Button>
+          ),
+        }}
       />
     </div>
   );
