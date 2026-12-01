@@ -50,8 +50,7 @@ import {
   Trash2,
   Clock,
   MapPin,
-  Video,
-} from "lucide-react";
+  Video, PawPrint } from "lucide-react";
 
 interface MenuItem {
   id: string;
@@ -1148,6 +1147,12 @@ export const HiSocietySidebar: React.FC = () => {
               path: "/settings/manage-users",
             },
             {
+              id: "pets",
+              label: "Pets",
+              icon: PawPrint,
+              path: "/settings/pets",
+            },
+            {
               id: "kyc-details",
               label: "KYC Details",
               icon: FileText,
@@ -1159,6 +1164,12 @@ export const HiSocietySidebar: React.FC = () => {
               icon: Building2,
               path: "/settings/manage-flats",
             },
+             {
+      id: "user-vehicles",
+      label: "User Vehicle",
+      icon: Car,
+      path: "/settings/user-vehicles",
+    },
             // {
             //   id: "helpdesk-setup",
             //   label: "Helpdesk Setup",

@@ -183,6 +183,9 @@ const OrganizationUpdate = lazy(() => import("@/pages/OrganizationUpdate"));
 const ProjectDetailsCreate = lazy(() => import("@/pages/ProjectDetailsCreate"));
 const ProjectDetailsEdit = lazy(() => import("@/pages/ProjectDetailsEdit"));
 const ProjectDetails = lazy(() => import("@/pages/ProjectDetails"));
+const UserVehicleList = lazy(() => import("@/pages/UserVehicleList"));
+const UserVehicleAdd = lazy(() => import("@/pages/UserVehicleAdd"));
+const UserVehicleDetails = lazy(() => import("@/pages/UserVehicleDetails"));
 const ProjectDetailsList = lazy(() => import("@/pages/ProjectDetailsList"));
 const PropertyType = lazy(() => import("@/pages/PropertyType"));
 const PropertyTypeEdit = lazy(() => import("@/pages/PropertyTypeEdit"));
@@ -931,6 +934,22 @@ export const setupMemberRoutes = (
     <Route
       path="/settings/faq-category-list"
       Component={withSuspense(FaqCategoryList)}
+    />
+    <Route
+      path="/settings/user-vehicles"
+      Component={withSuspense(UserVehicleList)}
+    />
+    <Route
+      path="/settings/user-vehicles/add"
+      Component={withSuspense(UserVehicleAdd)}
+    />
+    <Route
+      path="/settings/user-vehicles/:id/edit"
+      Component={withSuspense(UserVehicleAdd)}
+    />
+    <Route
+      path="/settings/user-vehicles/:id"
+      Component={withSuspense(UserVehicleDetails)}
     />
     <Route path="/maintenance/faq-create" Component={withSuspense(FaqCreate)} />
     <Route path="/maintenance/faq-edit/:id" Component={withSuspense(FaqEdit)} />

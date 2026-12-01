@@ -52,6 +52,7 @@ interface HistoryRow {
   slot: string;
   inTime: string;
   outTime: string;
+  vehicle_number: string;
 }
 
 interface FilterOption {
@@ -89,6 +90,7 @@ const historyColumns: ColumnConfig[] = [
   { key: "sr_no",    label: "Sr. No.",       sortable: false, hideable: true, draggable: true },
   { key: "name",     label: "Name",          sortable: true,  hideable: true, draggable: true },
   { key: "mobile",   label: "Mobile Number", sortable: true,  hideable: true, draggable: true },
+  { key: "vehicle_number", label: "Vehicle Number", sortable: true,  hideable: true, draggable: true },
   { key: "building", label: "Building",      sortable: true,  hideable: true, draggable: true },
   { key: "tower",    label: "Tower",         sortable: true,  hideable: true, draggable: true },
   { key: "flat",     label: "Flat",          sortable: true,  hideable: true, draggable: true },
@@ -105,6 +107,7 @@ const toRow = (r: ApiVehicleHistory): HistoryRow => ({
   // Guest visitors carry their own name/number; otherwise fall back to the host.
   name: dash(r.gatekeeper?.guest_name || r.user_society?.user_name),
   mobile: dash(r.gatekeeper?.guest_number || r.user_society?.user_mobile),
+  vehicle_number: dash(r.vehicle_number),
   building: dash(r.user_society?.building_name),
   tower: dash(r.user_society?.block_no),
   flat: dash(r.user_society?.flat_no),
@@ -287,6 +290,7 @@ const SmartSecureVehicleInHistory: React.FC = () => {
       case "name":
         return <span className="font-semibold text-gray-900">{item.name}</span>;
       case "mobile":
+      case "vehicle_number":
       case "building":
       case "tower":
       case "flat":

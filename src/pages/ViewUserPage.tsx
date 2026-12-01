@@ -36,7 +36,8 @@ import {
   CheckCircle2,
   Clock,
 } from "lucide-react";
-import { Loader2 } from "lucide-react";
+import { Car, Loader2, PawPrint } from "lucide-react";
+import { UserPetsTab, UserVehiclesTab } from "@/components/view-user/UserPetsVehiclesTabs";
 import { Button } from "@/components/ui/button";
 import { AddToAnotherFlatModal } from "@/components/AddToAnotherFlatModal";
 import { SendEmailModal } from "@/components/SendEmailModal";
@@ -860,6 +861,16 @@ export const ViewUserPage = () => {
               icon={<Info className="w-4 h-4" />}
               iconPosition="start"
             />
+            <Tab
+              label="Pets"
+              icon={<PawPrint className="w-4 h-4" />}
+              iconPosition="start"
+            />
+            <Tab
+              label="Vehicles"
+              icon={<Car className="w-4 h-4" />}
+              iconPosition="start"
+            />
           </Tabs>
         </Box>
 
@@ -1248,6 +1259,12 @@ export const ViewUserPage = () => {
               )}
           </Box>
         )}
+
+        {/* Tab Content - Pets */}
+        {tabValue === 2 && <UserPetsTab userSocietyId={userId} />}
+
+        {/* Tab Content - Vehicles */}
+        {tabValue === 3 && <UserVehiclesTab userSocietyId={userId} />}
 
         {/* Tab Content - Club Info */}
         {tabValue === 1 && (
