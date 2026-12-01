@@ -22,6 +22,9 @@ import TailwindMultiSelect from "@/components/TailwindMultiSelect";
 import { EnhancedTable } from "@/components/enhanced-table/EnhancedTable";
 import { FACILITY_SETUP_STYLES } from "./facilitySetupStyles";
 
+// Keep a charge of 0 visible in the input (don't treat 0 as empty)
+const toChargeStr = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
+
 const WEEKDAY_OPTIONS = [
     { label: "Monday", value: "Monday" },
     { label: "Tuesday", value: "Tuesday" },
@@ -1101,29 +1104,29 @@ export const EditBookingSetupClubPage = () => {
                     selected:
                         data.facility_charge?.member === "true" ||
                         data.facility_charge?.member === true,
-                    adult: data.facility_charge?.adult_member_charge || "",
-                    child: data.facility_charge?.child_member_charge || "",
+                    adult: toChargeStr(data.facility_charge?.adult_member_charge),
+                    child: toChargeStr(data.facility_charge?.child_member_charge),
                 },
                 guest: {
                     selected:
                         data.facility_charge?.guest === "true" ||
                         data.facility_charge?.guest === true,
-                    adult: data.facility_charge?.adult_guest_charge || "",
-                    child: data.facility_charge?.child_guest_charge || "",
+                    adult: toChargeStr(data.facility_charge?.adult_guest_charge),
+                    child: toChargeStr(data.facility_charge?.child_guest_charge),
                 },
                 nonMember: {
                     selected:
                         data.facility_charge?.non_member === "true" ||
                         data.facility_charge?.non_member === true,
-                    adult: data.facility_charge?.adult_non_member_charge || "",
-                    child: data.facility_charge?.child_non_member_charge || "",
+                    adult: toChargeStr(data.facility_charge?.adult_non_member_charge),
+                    child: toChargeStr(data.facility_charge?.child_non_member_charge),
                 },
                 tenant: {
                     selected:
                         data.facility_charge?.tenant === "true" ||
                         data.facility_charge?.tenant === true,
-                    adult: data.facility_charge?.adult_tenant_charge || "",
-                    child: data.facility_charge?.child_tenant_charge || "",
+                    adult: toChargeStr(data.facility_charge?.adult_tenant_charge),
+                    child: toChargeStr(data.facility_charge?.child_tenant_charge),
                 },
                 minimumPersonAllowed: data.min_people || "1",
                 maximumPersonAllowed: data.max_people || "1",
@@ -1200,42 +1203,38 @@ export const EditBookingSetupClubPage = () => {
                                     subFac.sub_facility.facility_charge?.member === true ||
                                     subFac.facility_charge?.member === true,
                                 adult:
-                                    subFac.sub_facility.facility_charge?.adult_member_charge ||
-                                    "",
+                                    toChargeStr(subFac.sub_facility.facility_charge?.adult_member_charge),
                                 child:
-                                    subFac.sub_facility.facility_charge?.child_member_charge ||
-                                    "",
+                                    toChargeStr(subFac.sub_facility.facility_charge?.child_member_charge),
                             },
                             guest: {
                                 selected:
                                     subFac.sub_facility.facility_charge?.guest === true ||
                                     subFac.facility_charge?.guest === true,
                                 adult:
-                                    subFac.sub_facility.facility_charge?.adult_guest_charge || "",
+                                    toChargeStr(subFac.sub_facility.facility_charge?.adult_guest_charge),
                                 child:
-                                    subFac.sub_facility.facility_charge?.child_guest_charge || "",
+                                    toChargeStr(subFac.sub_facility.facility_charge?.child_guest_charge),
                             },
                             nonMember: {
                                 selected:
                                     subFac.sub_facility.facility_charge?.non_member === true ||
                                     subFac.facility_charge?.non_member === true,
                                 adult:
-                                    subFac.sub_facility.facility_charge
-                                        ?.adult_non_member_charge || "",
+                                    toChargeStr(subFac.sub_facility.facility_charge
+                                        ?.adult_non_member_charge),
                                 child:
-                                    subFac.sub_facility.facility_charge
-                                        ?.child_non_member_charge || "",
+                                    toChargeStr(subFac.sub_facility.facility_charge
+                                        ?.child_non_member_charge),
                             },
                             tenant: {
                                 selected:
                                     subFac.sub_facility.facility_charge?.tenant === true ||
                                     subFac.facility_charge?.tenant === true,
                                 adult:
-                                    subFac.sub_facility.facility_charge?.adult_tenant_charge ||
-                                    "",
+                                    toChargeStr(subFac.sub_facility.facility_charge?.adult_tenant_charge),
                                 child:
-                                    subFac.sub_facility.facility_charge?.child_tenant_charge ||
-                                    "",
+                                    toChargeStr(subFac.sub_facility.facility_charge?.child_tenant_charge),
                             },
                         },
                         minimumPersonAllowed: subFac.sub_facility.min_people || "1",

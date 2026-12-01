@@ -44,6 +44,9 @@ import { format } from "date-fns";
 import { EnhancedTable } from "@/components/enhanced-table/EnhancedTable";
 import { FACILITY_SETUP_STYLES } from "./facilitySetupStyles";
 
+// Keep a charge of 0 visible (don't treat 0 as empty)
+const toChargeStr = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
+
 // Custom theme for MUI components
 const muiTheme = createTheme({
   components: {
@@ -445,23 +448,23 @@ export const BookingSetupDetailClubPage = () => {
         chargeSetup: {
           member: {
             selected: response.facility_charge?.member === "true" || response.facility_charge?.member === true,
-            adult: response.facility_charge?.adult_member_charge || "",
-            child: response.facility_charge?.child_member_charge || "",
+            adult: toChargeStr(response.facility_charge?.adult_member_charge),
+            child: toChargeStr(response.facility_charge?.child_member_charge),
           },
           guest: {
             selected: response.facility_charge?.guest === "true" || response.facility_charge?.guest === true,
-            adult: response.facility_charge?.adult_guest_charge || "",
-            child: response.facility_charge?.child_guest_charge || "",
+            adult: toChargeStr(response.facility_charge?.adult_guest_charge),
+            child: toChargeStr(response.facility_charge?.child_guest_charge),
           },
           nonMember: {
             selected: response.facility_charge?.non_member === "true" || response.facility_charge?.non_member === true,
-            adult: response.facility_charge?.adult_non_member_charge || "",
-            child: response.facility_charge?.child_non_member_charge || "",
+            adult: toChargeStr(response.facility_charge?.adult_non_member_charge),
+            child: toChargeStr(response.facility_charge?.child_non_member_charge),
           },
           tenant: {
             selected: response.facility_charge?.tenant === "true" || response.facility_charge?.tenant === true,
-            adult: response.facility_charge?.adult_tenant_charge || "",
-            child: response.facility_charge?.child_tenant_charge || "",
+            adult: toChargeStr(response.facility_charge?.adult_tenant_charge),
+            child: toChargeStr(response.facility_charge?.child_tenant_charge),
           },
           minimumPersonAllowed: response.min_people || "1",
           maximumPersonAllowed: response.max_people || "1",
@@ -480,23 +483,23 @@ export const BookingSetupDetailClubPage = () => {
           chargeSetup: {
             member: {
               selected: subFac.sub_facility.facility_charge?.member,
-              adult: subFac.sub_facility.facility_charge?.adult_member_charge || "",
-              child: subFac.sub_facility.facility_charge?.child_member_charge || "",
+              adult: toChargeStr(subFac.sub_facility.facility_charge?.adult_member_charge),
+              child: toChargeStr(subFac.sub_facility.facility_charge?.child_member_charge),
             },
             guest: {
               selected: subFac.sub_facility.facility_charge?.guest,
-              adult: subFac.sub_facility.facility_charge?.adult_guest_charge || "",
-              child: subFac.sub_facility.facility_charge?.child_guest_charge || "",
+              adult: toChargeStr(subFac.sub_facility.facility_charge?.adult_guest_charge),
+              child: toChargeStr(subFac.sub_facility.facility_charge?.child_guest_charge),
             },
             nonMember: {
               selected: subFac.sub_facility.facility_charge?.non_member,
-              adult: subFac.sub_facility.facility_charge?.adult_non_member_charge || "",
-              child: subFac.sub_facility.facility_charge?.child_non_member_charge || "",
+              adult: toChargeStr(subFac.sub_facility.facility_charge?.adult_non_member_charge),
+              child: toChargeStr(subFac.sub_facility.facility_charge?.child_non_member_charge),
             },
             tenant: {
               selected: subFac.sub_facility.facility_charge?.tenant,
-              adult: subFac.sub_facility.facility_charge?.adult_tenant_charge || "",
-              child: subFac.sub_facility.facility_charge?.child_tenant_charge || "",
+              adult: toChargeStr(subFac.sub_facility.facility_charge?.adult_tenant_charge),
+              child: toChargeStr(subFac.sub_facility.facility_charge?.child_tenant_charge),
             },
           },
           minimumPersonAllowed: subFac.sub_facility.min_people || "1",
