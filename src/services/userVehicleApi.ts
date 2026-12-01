@@ -158,6 +158,15 @@ const withDocs = <T extends ApiVehicle>(v: T): T => ({
   rc_back_url: normalizeDocUrl(v.rc_back_url),
 });
 
+// The API assigns the code on save, so the add page previews the next one:
+// the newest vehicle (removed ones included) + 1.
+export const fetchNextVehicleCode = async (): Promise<string> => {
+  const res = await fetchVehicles({ per_page: 1, page: 1, include_removed: "true", "q[s]": "id desc" });
+  const last = res.my_vehicles?.[0];
+  const n = last ? Number(String(last.vehicle_code).replace(/\D/g, "")) || last.id : 0;
+  return `VEH-${String(n + 1).padStart(4, "0")}`;
+};
+
 export const fetchVehicle = async (id: string | number) =>
   withDocs(await request<ApiVehicle>(`/my_vehicles/${id}.json`, { headers: headers() }));
 
@@ -225,26 +234,29 @@ export const removeVehicle = (id: string | number, remove_reason: string) =>
 export const deleteVehicle = (id: string | number) =>
   request<void>(`/my_vehicles/${id}.json`, { method: "DELETE", headers: headers() });
 
-// Owner dropdown: the approved user societies. The list rows carry the person's name under
-// different keys depending on the endpoint version, so read the likely ones and fall back to the society.
+// Owner dropdown: GET /usergroups/get_members_list.json. Each row is one user society
+// (its id is what a vehicle stores as user_society_id); a person with several flats appears once per flat.
+interface MemberRow {
+  id: number;
+  user?: { firstname?: string | null; lastname?: string | null; mobile?: string | null };
+  user_flat?: { flat?: string | null; block?: string | null } | null;
+}
+
 export const fetchOwnerOptions = async (): Promise<OwnerOption[]> => {
-  const token = HI_SOCIETY_CONFIG.TOKEN;
-  const res = await fetch(
-    `${HI_SOCIETY_CONFIG.BASE_URL}${HI_SOCIETY_CONFIG.ENDPOINTS.USER_APPROVED_SOCIETIES}?token=${token}`
-  );
-  if (!res.ok) throw new Error(`Failed to fetch owners: ${res.status}`);
-  const data = await res.json();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data.user_societies || []).map((s: any): OwnerOption => {
-    const full = [s.firstname ?? s.user?.firstname, s.lastname ?? s.user?.lastname].filter(Boolean).join(" ");
-    const flat = s.user_flat;
-    return {
-      id: s.id,
-      name:
-        s.user_name || s.full_name || s.name || s.user?.full_name || full || s.society?.building_name || `User ${s.id}`,
-      role: s.role || s.user_type || s.user_role || "",
-      towerFlat: flat ? [flat.block, flat.flat].filter(Boolean).join(" - ") : "",
-      mobile: s.mobile || s.user?.mobile || "",
-    };
+  const rows = await request<MemberRow[] | { members?: MemberRow[] }>("/usergroups/get_members_list.json", {
+    headers: headers(),
   });
+  const list = Array.isArray(rows) ? rows : rows?.members ?? [];
+  return list
+    .map((m): OwnerOption => {
+      const flat = m.user_flat;
+      return {
+        id: m.id,
+        name: [m.user?.firstname, m.user?.lastname].map((x) => (x ?? "").trim()).filter(Boolean).join(" ") || `User ${m.id}`,
+        role: "",
+        towerFlat: flat ? [flat.block, flat.flat].filter(Boolean).join(" - ") : "",
+        mobile: m.user?.mobile ?? "",
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 };

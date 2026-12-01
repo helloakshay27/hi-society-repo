@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -39,6 +39,7 @@ import {
   VehicleType,
   createVehicle,
   fetchFlatSlots,
+  fetchNextVehicleCode,
   fetchOwnerOptions,
   fetchVehicle,
   fetchVehicleOptions,
@@ -145,7 +146,8 @@ const UserVehicleAdd: React.FC = () => {
   const isEdit = !!id;
   const [form, setForm] = useState<FormState>(initialState);
   const [submitting, setSubmitting] = useState(false);
-  const prefilled = useRef(false);
+  const prefilledAt = useRef<string | null>(null);
+  const qc = useQueryClient();
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -156,17 +158,32 @@ const UserVehicleAdd: React.FC = () => {
     queryFn: fetchOwnerOptions,
     staleTime: 300000,
   });
+  const { data: nextCode } = useQuery({
+    queryKey: ["user-vehicle-next-code"],
+    queryFn: fetchNextVehicleCode,
+    enabled: !isEdit,
+    refetchOnMount: "always",
+  });
   const { data: vehicle, isLoading: loadingVehicle } = useQuery({
     queryKey: ["user-vehicle", id],
     queryFn: () => fetchVehicle(id as string),
     enabled: isEdit,
+    refetchOnMount: "always",
   });
   const { data: slotData } = useQuery({
     queryKey: ["user-vehicle-slots", id],
     queryFn: () => fetchFlatSlots(id as string),
     enabled: isEdit,
+    refetchOnMount: "always",
   });
-  const flatSlots = slotData?.parking_slots ?? [];
+  // The linked slot must be an option even if the flat's slot list doesn't return it
+  const flatSlots = (() => {
+    const list = slotData?.parking_slots ?? [];
+    const cur = vehicle?.parking_slot;
+    return cur && !list.some((x) => x.id === cur.id)
+      ? [{ ...cur, free: true, linked_to_this_vehicle: true }, ...list]
+      : list;
+  })();
 
   const makes = options?.makes?.length ? options.makes : MAKES;
   const colours = options?.colours?.length ? options.colours : COLOURS;
@@ -177,12 +194,13 @@ const UserVehicleAdd: React.FC = () => {
 
   // Edit: prefill once the vehicle has loaded
   useEffect(() => {
-    if (!vehicle || prefilled.current) return;
-    prefilled.current = true;
+    // Re-prefill whenever a newer copy of the vehicle arrives (cached data can be stale on mount)
+    if (!vehicle || prefilledAt.current === vehicle.updated_at) return;
+    prefilledAt.current = vehicle.updated_at;
     const knownMake = !vehicle.make || makes.includes(vehicle.make);
     const knownColour = !vehicle.colour || colours.includes(vehicle.colour);
     setForm({
-      residentId: "",
+      residentId: vehicle.user_society_id ? String(vehicle.user_society_id) : "",
       vehicleType: vehicle.vehicle_type,
       registrationNo: vehicle.registration_number,
       make: knownMake ? vehicle.make ?? "" : "Other",
@@ -203,11 +221,26 @@ const UserVehicleAdd: React.FC = () => {
     });
   }, [vehicle, makes, colours]);
 
-  const owner = owners.find((o) => String(o.id) === form.residentId);
-  const ownerName = isEdit ? vehicle?.owner_name ?? "" : owner?.name ?? "";
-  const ownerRole = isEdit ? vehicle?.role ?? "" : owner?.role ?? "";
-  const ownerFlat = isEdit ? vehicle?.tower_flat ?? "" : owner?.towerFlat ?? "";
-  const ownerMobile = isEdit ? vehicle?.owner_mobile ?? "" : owner?.mobile ?? "";
+  // The current owner must be an option even if the members list doesn't return it
+  const ownerOptions =
+    isEdit && vehicle?.user_society_id && !owners.some((o) => o.id === vehicle.user_society_id)
+      ? [
+          {
+            id: vehicle.user_society_id,
+            name: vehicle.owner_name ?? `User ${vehicle.user_society_id}`,
+            role: vehicle.role ?? "",
+            towerFlat: vehicle.tower_flat ?? "",
+            mobile: vehicle.owner_mobile ?? "",
+          },
+          ...owners,
+        ]
+      : owners;
+  const owner = ownerOptions.find((o) => String(o.id) === form.residentId);
+  const ownerChanged = isEdit && !!owner && owner.id !== vehicle?.user_society_id;
+  // Until the owner is changed, role comes from the saved vehicle (the members list has no role)
+  // const ownerRole = ownerChanged ? owner?.role ?? "" : isEdit ? vehicle?.role ?? "" : owner?.role ?? "";
+  const ownerFlat = owner?.towerFlat || (isEdit ? vehicle?.tower_flat ?? "" : "");
+  const ownerMobile = owner?.mobile || (isEdit ? vehicle?.owner_mobile ?? "" : "");
 
   const selectedSlot = flatSlots.find((s) => String(s.id) === form.parkingSlot);
   const parkingStatus: ParkingStatus = selectedSlot
@@ -236,7 +269,7 @@ const UserVehicleAdd: React.FC = () => {
     e.preventDefault();
     if (submitting) return;
 
-    if (!isEdit && !owner) return void toast.error("Select the resident this vehicle belongs to.");
+    if (!owner) return void toast.error("Select the resident this vehicle belongs to.");
     if (!form.vehicleType) return void toast.error("Select a vehicle type.");
     if (!form.registrationNo) return void toast.error("Registration number is required.");
     if (!isValidRegistration(form.registrationNo)) {
@@ -271,7 +304,7 @@ const UserVehicleAdd: React.FC = () => {
     try {
       // Step 1: the vehicle itself (owner is the user society picked in the dropdown)
       const saved = isEdit
-        ? await updateVehicle(id as string, values)
+        ? await updateVehicle(id as string, { ...values, ...(ownerChanged ? { user_society_id: owner?.id } : {}) })
         : await createVehicle({ ...values, user_society_id: owner?.id });
 
       // Step 2: admin actions the add/update endpoints don't accept. Each is its own call.
@@ -300,6 +333,11 @@ const UserVehicleAdd: React.FC = () => {
       if (form.vehicleStatus === "Removed" && saved.vehicle_status !== "Removed") {
         await run("Remove vehicle", () => removeVehicle(saved.id, form.removeReason));
       }
+
+      qc.invalidateQueries({ queryKey: ["user-vehicle"] });
+      qc.invalidateQueries({ queryKey: ["user-vehicle-slots"] });
+      qc.invalidateQueries({ queryKey: ["user-vehicles"] });
+      qc.invalidateQueries({ queryKey: ["user-vehicles-dashboard"] });
 
       if (warnings.length) {
         toast.warning(`Vehicle saved, but: ${warnings.join(" · ")}`);
@@ -414,30 +452,26 @@ const UserVehicleAdd: React.FC = () => {
           hint="Tagged automatically from the resident the vehicle belongs to."
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <ReadOnlyField label="Vehicle ID" value={vehicle?.vehicle_code ?? "Assigned on save"} />
-            {isEdit ? (
-              <ReadOnlyField label="Owner name" value={ownerName} />
-            ) : (
-              <FormControl fullWidth variant="outlined" sx={{ "& .MuiInputBase-root": fieldStyles }}>
-                <InputLabel shrink>{labelWithStar("Owner name")}</InputLabel>
-                <MuiSelect
-                  value={form.residentId}
-                  onChange={(e) => set("residentId", e.target.value as string)}
-                  label={labelWithStar("Owner name")}
-                  notched
-                  displayEmpty
-                >
-                  <MenuItem value="">{loadingOwners ? "Loading..." : "Select resident"}</MenuItem>
-                  {owners.map((r) => (
-                    <MenuItem key={r.id} value={String(r.id)}>
-                      {r.name}
-                      {r.towerFlat ? ` · ${r.towerFlat}` : ""}
-                    </MenuItem>
-                  ))}
-                </MuiSelect>
-              </FormControl>
-            )}
-            <ReadOnlyField label="Resident role" value={ownerRole} />
+            <ReadOnlyField label="Vehicle ID" value={vehicle?.vehicle_code ?? nextCode ?? ""} />
+            <FormControl fullWidth variant="outlined" sx={{ "& .MuiInputBase-root": fieldStyles }}>
+              <InputLabel shrink>{labelWithStar("Owner name")}</InputLabel>
+              <MuiSelect
+                value={form.residentId}
+                onChange={(e) => set("residentId", e.target.value as string)}
+                label={labelWithStar("Owner name")}
+                notched
+                displayEmpty
+              >
+                <MenuItem value="">{loadingOwners ? "Loading..." : "Select resident"}</MenuItem>
+                {ownerOptions.map((r) => (
+                  <MenuItem key={r.id} value={String(r.id)}>
+                    {r.name}
+                    {r.towerFlat ? ` · ${r.towerFlat}` : ""}
+                  </MenuItem>
+                ))}
+              </MuiSelect>
+            </FormControl>
+            {/* <ReadOnlyField label="Resident role" value={ownerRole} /> */}
             <ReadOnlyField label="Tower / flat" value={ownerFlat} />
             <ReadOnlyField label="Mobile number" value={ownerMobile} />
           </div>
@@ -656,6 +690,9 @@ const UserVehicleAdd: React.FC = () => {
                 ))}
               </MuiSelect>
             </FormControl>
+            {vehicle?.rc_status === "Rejected" && vehicle.rc_reject_reason && (
+              <ReadOnlyField label="RC rejection reason" value={vehicle.rc_reject_reason} />
+            )}
             {form.rcStatus === "Rejected" && vehicle?.rc_status !== "Rejected" && (
               <TextField
                 label={labelWithStar("RC rejection reason")}
