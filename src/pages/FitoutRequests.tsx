@@ -1269,7 +1269,7 @@ variant="ghost"
               type="button"
               variant="ghost"
               onClick={handleFilterReset}
-              className="btn-cancel h-9 px-4 text-sm font-medium"
+              className="h-9 px-4 text-sm font-semibold bg-white !border !border-solid !border-[#DA7756] !text-[#DA7756] hover:!bg-[#DA7756]/10"
             >
               Reset
             </Button>
