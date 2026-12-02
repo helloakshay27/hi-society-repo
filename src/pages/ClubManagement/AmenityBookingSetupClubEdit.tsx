@@ -1659,10 +1659,7 @@ export const EditBookingSetupClubPage = () => {
                                     value={formData.facilityName}
                                     onChange={(e) => {
                                         const value = e.target.value;
-                                        // Only allow letters and spaces, no numbers
-                                        if (/^[a-zA-Z\s]*$/.test(value)) {
-                                            setFormData({ ...formData, facilityName: value });
-                                        }
+                                        setFormData({ ...formData, facilityName: value });
                                     }}
                                     variant="outlined"
                                     required
