@@ -164,6 +164,7 @@ export const EditBookingSetupClubPage = () => {
         facilityBookings: [
             {
                 id: "default-1",
+                isNew: true,
                 isChecked: true,
                 times: "",
                 timePeriod: "Select",
@@ -171,6 +172,7 @@ export const EditBookingSetupClubPage = () => {
             },
         ] as Array<{
             id: string;
+            isNew?: boolean;
             isChecked: boolean;
             times: string;
             timePeriod: string;
@@ -853,10 +855,12 @@ export const EditBookingSetupClubPage = () => {
             formDataToSend.append("cancel_min", formData.canCancelBefore.minute);
 
             formData.facilityBookings.forEach((fb, idx) => {
-                formDataToSend.append(
-                    `facility_setup[facility_booking_rules_attributes][${idx}][id]`,
-                    fb.id
-                );
+                if (!fb.isNew) {
+                    formDataToSend.append(
+                        `facility_setup[facility_booking_rules_attributes][${idx}][id]`,
+                        fb.id
+                    );
+                }
 
                 formDataToSend.append(
                     `facility_setup[facility_booking_rules_attributes][${idx}][user_society_id]`,
@@ -1093,6 +1097,7 @@ export const EditBookingSetupClubPage = () => {
                 data.facility_booking_rules || []
             ).map((rule: any) => ({
                 id: rule.facility_booking_rule.id?.toString() || Date.now().toString(),
+                isNew: !rule.facility_booking_rule.id,
                 isChecked: rule.facility_booking_rule.active,
                 times: rule.facility_booking_rule.enumerator || "",
                 timePeriod: rule.facility_booking_rule.duration_unit || "Select",
@@ -1389,6 +1394,7 @@ export const EditBookingSetupClubPage = () => {
     const addFacilityBooking = () => {
         const newFacilityBooking = {
             id: Date.now().toString(),
+            isNew: true,
             isChecked: true,
             times: "",
             timePeriod: "Select",
