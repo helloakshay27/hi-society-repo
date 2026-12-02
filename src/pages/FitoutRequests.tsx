@@ -1123,6 +1123,7 @@ const FitoutRequests: React.FC = () => {
           enableGlobalSearch={true}
           onGlobalSearch={handleGlobalSearch}
           searchPlaceholder="Search requests..."
+          onFilterClick={() => setIsFilterOpen(true)}
           pagination={false}
           leftActions={
             <div className="flex flex-wrap items-center gap-2 md:gap-4">
