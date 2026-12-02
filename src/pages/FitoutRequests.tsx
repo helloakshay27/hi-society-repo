@@ -1264,18 +1264,23 @@ variant="ghost"
           </div>
 
           <div className="flex justify-end gap-2.5 mt-6">
-            <button
+            {/* same button styles as the list page's Add button */}
+            <Button
+              type="button"
+              variant="ghost"
               onClick={handleFilterReset}
-              className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-[rgba(26,26,24,.08)] bg-white px-[22px] text-[13px] font-semibold text-[rgba(26,26,24,.68)] transition-all hover:border-[rgba(26,26,24,.28)] hover:text-[#1A1A18]"
+              className="btn-cancel h-9 px-4 text-sm font-medium"
             >
               Reset
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
               onClick={handleFilterApply}
-              className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-[#1A1A18] bg-[#1A1A18] px-[22px] text-[13px] font-semibold text-white transition-colors hover:bg-[#12100E]"
+              className="btn-primary h-9 px-4 text-sm font-medium"
             >
               Apply Filters
-            </button>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
