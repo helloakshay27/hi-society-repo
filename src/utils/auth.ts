@@ -329,7 +329,7 @@ const getOrganizationLookupConfig = (): {
 
   if (isHiSocietyUatUiSite) {
     return {
-      baseApiUrl: "https://runwal-api.lockated.com",
+      baseApiUrl: "https://uat-hi-society.lockated.com",
       productName: "Hi-Society",
     };
   }
