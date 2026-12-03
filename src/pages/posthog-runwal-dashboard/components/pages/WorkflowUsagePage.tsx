@@ -28,7 +28,7 @@ interface WorkflowUsagePageProps {
   societies?: SiteLookupItem[];
   /** The page's date range label ("Last 30 days"), shown in the journeys card. */
   rangeLabel?: string;
-  /** The journeys card's Site ID and Society columns; false where the app stamps no society (Runwal CP, My Piramal, Kalpataru). */
+  /** The journeys card's Society column; false where the app stamps no society (Runwal CP, My Piramal, Kalpataru, site-wise apps). */
   journeySocieties?: boolean;
 }
 

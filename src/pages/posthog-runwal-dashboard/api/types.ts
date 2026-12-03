@@ -496,6 +496,11 @@ export interface DashboardFilters {
   // This dashboard's own adoption API (ADOPTION_API in ./api.ts), e.g. 'residential/runwal/cp'. The
   // server fixes which app it reads, so appId / projectCode are no longer sent to it.
   apiPath?: AdoptionApiPath;
+  // The site dropdown of the site-wise (commercial) dashboards: sent as site_id=<id>[,<id>…]. Empty or
+  // missing = every site. (siteIds above is the account's own site and is not sent.)
+  scopeSiteIds?: string[];
+  // An app used on the web as well as on phones: "All" platforms sends no device_type, so web visits count.
+  anyDevice?: boolean;
 }
 
 export interface SiteLookupItem {

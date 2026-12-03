@@ -80,7 +80,7 @@ export function toRows(accounts: HiSocietyAccount[], societies: SiteLookupItem[]
       userId: a.id_user != null ? String(a.id_user) : '',
       name: (a.full_name || '').trim() || '—',
       societyId,
-      society: names.get(societyId) || (societyId ? `Society ${societyId}` : '—'),
+      society: names.get(societyId) || (societyId ? 'Other project' : '—'),
       flat: [a.block_no, a.flat_no].filter(Boolean).join(' / '),
       phase: phaseOf(a.display_view),
       registered: created && !isNaN(created.getTime()) ? created.toISOString() : null,

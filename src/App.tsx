@@ -2552,21 +2552,25 @@ const PosthogRunwalDashboard = lazy(
 const PosthogRunwalCpDashboard = lazy(
   () => import("./pages/posthog-runwal-dashboard/PosthogRunwalCpDashboard")
 );
-const PosthogGodrejDashboard = lazy(
-  () => import("./pages/posthog-godrej-dashboard/PosthogGodrejDashboard")
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/posthog-godrej-dashboard/PosthogGodrejDashboard.
+const PosthogGodrejDashboard = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.GodrejUsageReport }))
 );
-const PosthogAccountingDashboard = lazy(
-  () =>
-    import("./pages/posthog-accounting-dashboard/PosthogAccountingDashboard")
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/posthog-accounting-dashboard/PosthogAccountingDashboard.
+const PosthogAccountingDashboard = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.AccountingUsageReport }))
 );
-const PosthogKRahejaDashboard = lazy(
-  () => import("./pages/posthog-kraheja-dashboard/PosthogKRahejaDashboard")
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/posthog-kraheja-dashboard/PosthogKRahejaDashboard.
+const PosthogKRahejaDashboard = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.KRahejaUsageReport }))
 );
-const PosthogLacircleDashboard = lazy(
-  () => import("./pages/posthog-lacircle-dashboard/PosthogLacircleDashboard")
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/posthog-lacircle-dashboard/PosthogLacircleDashboard.
+const PosthogLacircleDashboard = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.LacircleUsageReport }))
 );
-const PosthogKalpataruDashboard = lazy(
-  () => import("./pages/posthog-kalpataru-dashboard/PosthogKalpataruDashboard")
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/posthog-kalpataru-dashboard/PosthogKalpataruDashboard.
+const PosthogKalpataruDashboard = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.KalpataruUsageReport }))
 );
 const ViewUserPage = lazy(() =>
   import("./pages/ViewUserPage").then((m) => ({ default: m.ViewUserPage }))
@@ -3227,7 +3231,8 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { NewIncidentListDashboard } from "./pages/NewIncidentListDashboard";
 import EditIncidentPage from "./pages/EditIncidentPage";
-import PosthogMyPiramalDashboard from "./pages/posthog-my-piramal-dashboard";
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/posthog-my-piramal-dashboard.
+import { MyPiramalUsageReport as PosthogMyPiramalDashboard } from "./pages/usage-reports/UsageReports";
 import { resumePendingUserReportDownloads } from "./services/userReportDownloadManager";
 const LockFees = lazy(() => import("./pages/LockFees"));
 // Same pages setupMemberRoutes.tsx mounts under /loyalty/encashment/*, also
@@ -3246,26 +3251,33 @@ const SocietyDetailsPage = lazy(
   () => import("./pages/master/SocietyDetailsPage")
 );
 const BlockDetailsPage = lazy(() => import("./pages/master/BlockDetailsPage"));
-const SmartSecureDashboardPage = lazy(
-  () => import("./features/smartsecure-dashboard/SmartSecureDashboardPage")
+// The shared usage report (pages/usage-reports); the old page stays at ./features/smartsecure-dashboard/SmartSecureDashboardPage.
+const SmartSecureDashboardPage = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.SmartSecureUsageReport }))
 );
-const QuickgateDashboardPage = lazy(
-  () => import("./features/smartsecure-dashboard/QuickgateDashboardPage")
+// The shared usage report (pages/usage-reports); the old page stays at ./features/smartsecure-dashboard/QuickgateDashboardPage.
+const QuickgateDashboardPage = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.QuikGateUsageReport }))
 );
-const HiSocietyUsageDashboard = lazy(
-  () => import("./pages/HiSocietyUsageDashboard")
+// The shared usage report (pages/usage-reports); the old page stays at ./pages/HiSocietyUsageDashboard.
+const HiSocietyUsageDashboard = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.HiSocietyUsageReport }))
 );
-const UsageDashboardPage = lazy(
-  () => import("./features/usage-dashboard/UsageDashboardPage")
+// The shared usage report (pages/usage-reports); the old page stays at ./features/usage-dashboard/UsageDashboardPage.
+const UsageDashboardPage = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.ArtesiaUsageReport }))
 );
-const SunteckDashboardPage = lazy(
-  () => import("./features/usage-dashboard/SunteckDashboardPage")
+// The shared usage report (pages/usage-reports); the old page stays at ./features/usage-dashboard/SunteckDashboardPage.
+const SunteckDashboardPage = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.SunteckUsageReport }))
 );
-const SuncityDashboardPage = lazy(
-  () => import("./features/usage-dashboard/SuncityDashboardPage")
+// The shared usage report (pages/usage-reports); the old page stays at ./features/usage-dashboard/SuncityDashboardPage.
+const SuncityDashboardPage = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.SuncityUsageReport }))
 );
-const LockatedDashboardPage = lazy(
-  () => import("./features/lockated-dashboard/LockatedDashboardPage")
+// The shared usage report (pages/usage-reports); the old page stays at ./features/lockated-dashboard/LockatedDashboardPage.
+const LockatedDashboardPage = lazy(() =>
+  import("./pages/usage-reports/UsageReports").then((m) => ({ default: m.LockatedUsageReport }))
 );
 
 const queryClient = new QueryClient({

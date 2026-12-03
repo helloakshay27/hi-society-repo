@@ -159,7 +159,7 @@ export const SignupsSection: React.FC<SignupsSectionProps> = ({
     () =>
       byProject(
         registered,
-        societyIds.map((id) => ({ id, name: names.get(id) || `Society ${id}`, error: read.find((s) => s.societyId === id)?.error ?? null }))
+        societyIds.map((id) => ({ id, name: names.get(id) || 'Other project', error: read.find((s) => s.societyId === id)?.error ?? null }))
       ),
     [registered, societyIds, names, read]
   );
@@ -182,7 +182,7 @@ export const SignupsSection: React.FC<SignupsSectionProps> = ({
   const answered = ready && !!q.data && !q.isPlaceholderData;
   const phaseName: Phase | null = displayView === 'Pre Sales' ? 'Post Sales' : displayView === 'Post Sales' ? 'Post Possession' : null;
   const splitShown = showPhase && !phaseName;
-  const scopeName = allSocieties ? `all ${fmtN(societyIds.length)} societies` : names.get(selectedSocietyId) || `society ${selectedSocietyId}`;
+  const scopeName = allSocieties ? `all ${fmtN(societyIds.length)} societies` : names.get(selectedSocietyId) || 'the chosen project';
   const where = `${scopeName}${phaseName ? ` (${phaseName})` : ''}${platformName ? ` with the app on ${platformName}` : ''}`;
   const onApp = platformName ? ` with the app on ${platformName}` : '';
   const rl = rangeLabel.toLowerCase();
@@ -240,7 +240,7 @@ export const SignupsSection: React.FC<SignupsSectionProps> = ({
       value: (u) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || `User ${u.user_id || u.user_key}`,
       render: (u) => <span className="cpn">{`${u.first_name || ''} ${u.last_name || ''}`.trim() || `User ${u.user_id || u.user_key}`}</span>,
     },
-    { key: 'society', label: 'Project', value: (u) => (u.society_id ? names.get(String(u.society_id)) || `Society ${u.society_id}` : '—') },
+    { key: 'society', label: 'Project', value: (u) => (u.society_id ? names.get(String(u.society_id)) || 'Other project' : '—') },
     ...(showPhase ? [{ key: 'phase', label: 'Phase', value: (u: UserJourneyPerson) => u.phase || '—' }] : []),
     { key: 'sessions', label: 'Sessions', num: true, value: (u) => u.sessions },
     { key: 'last_seen', label: 'Last active', num: true, value: (u) => u.last_seen || '', render: (u) => fmtDayYear(u.last_seen) },
@@ -339,7 +339,7 @@ export const SignupsSection: React.FC<SignupsSectionProps> = ({
             <div className="dl-notice dl-failed" style={{ marginTop: 12 }}>
               {failed.map((f) => (
                 <div key={f.societyId}>
-                  Could not read <b>{names.get(f.societyId) || `society ${f.societyId}`}</b>: {f.error}.
+                  Could not read <b>{names.get(f.societyId) || 'one project'}</b>: {f.error}.
                 </div>
               ))}
               <div>

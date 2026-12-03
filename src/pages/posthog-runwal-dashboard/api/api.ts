@@ -88,6 +88,13 @@ export const ADOPTION_API = {
   smartsecure: 'commercial/smartsecure',
   quikgate: 'commercial/quikgate',
   accounting: 'commercial/accounting',
+  fm: 'commercial/fm',
+  vi: 'commercial/vi',
+  patm: 'commercial/patm',
+  calendar: 'commercial/calendar',
+  club: 'commercial/club',
+  pulse: 'commercial/pulse',
+  lease: 'commercial/lease',
 } as const;
 
 export type AdoptionApiPath = (typeof ADOPTION_API)[keyof typeof ADOPTION_API];
@@ -181,7 +188,7 @@ function getDeviceParams(dev?: DashboardFilters['devPlatform']): Record<string, 
 
 /** What an adoption request reads off the filters. The download is also called with just these. */
 type AdoptionQueryFilters = Pick<DashboardFilters, 'apiPath' | 'from' | 'to'> &
-  Partial<Pick<DashboardFilters, 'devPlatform' | 'deviceType' | 'includeAnonymous' | 'displayView' | 'societyIds'>>;
+  Partial<Pick<DashboardFilters, 'devPlatform' | 'deviceType' | 'includeAnonymous' | 'displayView' | 'societyIds' | 'scopeSiteIds' | 'anyDevice'>>;
 
 function buildPosthogQuery(filters: AdoptionQueryFilters, extra: Record<string, any> = {}): string {
   const parts: string[] = [];
@@ -195,6 +202,10 @@ function buildPosthogQuery(filters: AdoptionQueryFilters, extra: Record<string, 
   const deviceParams = getDeviceParams(filters.devPlatform);
   if (filters.deviceType) {
     deviceParams.device_type = filters.deviceType;
+  }
+  // Web and phone apps: "All" platforms counts every device (iOS / Android still mean phones).
+  if (filters.anyDevice && (!filters.devPlatform || filters.devPlatform === 'all')) {
+    delete deviceParams.device_type;
   }
   for (const [k, v] of Object.entries(deviceParams)) {
     parts.push(`${k}=${encodeURIComponent(v)}`);
@@ -214,6 +225,10 @@ function buildPosthogQuery(filters: AdoptionQueryFilters, extra: Record<string, 
   // The society dropdown (Runwal Connect / Realty): one or many Hi Society society ids, comma-separated.
   const societyIds = (filters.societyIds || []).filter(Boolean);
   if (societyIds.length) parts.push(`society_id=${societyIds.map(encodeURIComponent).join(',')}`);
+
+  // The site dropdown (site-wise dashboards): one or many site ids, comma-separated.
+  const scopeSiteIds = (filters.scopeSiteIds || []).filter(Boolean);
+  if (scopeSiteIds.length) parts.push(`site_id=${scopeSiteIds.map(encodeURIComponent).join(',')}`);
 
   for (const [k, v] of Object.entries(extra)) {
     if (v !== undefined && v !== null && v !== '') {

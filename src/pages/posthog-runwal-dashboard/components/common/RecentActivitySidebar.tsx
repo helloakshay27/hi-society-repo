@@ -6,6 +6,8 @@ import { useRecentActiveUsers } from '../../hooks/useDashboardAnalytics';
 interface RecentActivitySidebarProps {
   filters: DashboardFilters;
   sitesSettled?: boolean;
+  /** Told when a download starts and ends (the top-bar panel stays open while one runs). */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 function formatMinutesAgo(minutes: number): string {
@@ -28,12 +30,14 @@ function formatMinutesAgo(minutes: number): string {
 export const RecentActivitySidebar: React.FC<RecentActivitySidebarProps> = ({
   filters,
   sitesSettled = true,
+  onBusyChange,
 }) => {
   // The 10 newest events (one row per thing a user did, logins and logouts included), live.
   const { data, isLoading } = useRecentActiveUsers(filters, sitesSettled, 10);
   const [isDownloading, setIsDownloading] = useState(false);
   const users = data?.users ?? [];
 
+<<<<<<< HEAD
   const handleDownload = async () => {
     if (isDownloading) return;
     setIsDownloading(true);
@@ -45,6 +49,12 @@ export const RecentActivitySidebar: React.FC<RecentActivitySidebarProps> = ({
       setIsDownloading(false);
     }
   };
+=======
+  const handleDownload = () => exportJob.run((onPhase) => downloadActiveUsersExport(filters, onPhase));
+  React.useEffect(() => {
+    onBusyChange?.(isDownloading);
+  }, [isDownloading, onBusyChange]);
+>>>>>>> e381becaa (POsthog dashbaords)
 
   return (
     <div className="recent-activity">

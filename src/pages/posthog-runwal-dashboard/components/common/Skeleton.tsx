@@ -1,7 +1,17 @@
 import React, { CSSProperties } from 'react';
 
-export function Skeleton({ className = '', style }: { className?: string; style?: CSSProperties }) {
-  return <div className={`dash-skeleton ${className}`.trim()} style={style} />;
+export function Skeleton({
+  className = '',
+  style,
+  width,
+  height,
+}: {
+  className?: string;
+  style?: CSSProperties;
+  width?: CSSProperties['width'];
+  height?: CSSProperties['height'];
+}) {
+  return <div className={`dash-skeleton ${className}`.trim()} style={{ width, height, ...style }} />;
 }
 
 export function TileSkeleton({ count = 3, cols = 3 }: { count?: number; cols?: number }) {
