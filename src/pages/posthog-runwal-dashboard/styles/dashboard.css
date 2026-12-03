@@ -2105,6 +2105,9 @@ html body .dl-panel[role="dialog"] {
 .ra-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 360px; max-height: min(70vh, 560px); overflow-y: auto;
   padding: 12px 14px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: var(--shadow-pop); z-index: 300; }
+/* Hi Society's index.css paints every [role="dialog"] white (!important); keep this panel on the theme. */
+.ra-panel[role="dialog"] { background-color: var(--surface) !important; }
+.dl-panel[role="dialog"] { background-color: var(--surface) !important; }
 .ra-panel .sidebar-divider { display: none; }
 .ra-panel .recent-activity-list { max-height: none; }
 @media (max-width: 640px) {

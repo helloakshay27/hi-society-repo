@@ -10,7 +10,10 @@
  * as it is.
  */
 
-import type { AxiosInstance } from 'axios';
+/** The part of an axios instance the download uses (typed here, so the module needs no axios). */
+interface AxiosLike {
+  get: (url: string, config?: Record<string, unknown>) => Promise<{ data: unknown; status: number; headers?: Record<string, unknown> }>;
+}
 
 /** What the download is doing, for the loader next to the button. */
 export type ExportPhase = 'starting' | 'preparing' | 'downloading';
@@ -122,10 +125,10 @@ export const fetchGet =
 
 /** An ExportGet on a dashboard's axios client (its base URL and sign-in header), whatever the status. */
 export const axiosGet =
-  (client: AxiosInstance): ExportGet =>
+  (client: AxiosLike): ExportGet =>
   async (url) => {
     const res = await client.get(url, { responseType: 'blob', validateStatus: () => true, timeout: 5 * 60_000 });
-    const blob: Blob = res.data instanceof Blob ? res.data : new Blob([res.data ?? '']);
+    const blob: Blob = res.data instanceof Blob ? res.data : new Blob([(res.data ?? '') as BlobPart]);
     const header = (name: string) => (res.headers?.[name] == null ? null : String(res.headers[name]));
     return {
       status: res.status,

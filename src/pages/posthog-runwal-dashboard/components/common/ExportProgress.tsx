@@ -59,6 +59,8 @@ export const ExportSpinner: React.FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
+const PHASE_ORDER: ExportPhase[] = ['starting', 'preparing', 'downloading'];
+
 const PHASE_TEXT: Record<ExportPhase, string> = {
   starting: 'Starting download…',
   preparing: 'Preparing Excel file…',
@@ -80,6 +82,9 @@ export const ExportStatus: React.FC<{ phase: ExportPhase | null; startedAt: numb
 
   if (!phase && !error) return null;
   const seconds = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
+  const step = phase ? PHASE_ORDER.indexOf(phase) : -1;
+  // A clear loader while the Excel file is made and downloaded: what is happening, for how long, and which
+  // of the three steps it is on. Self-contained styles, so it shows the same on every dashboard.
   return (
     <div
       role="status"
@@ -88,25 +93,45 @@ export const ExportStatus: React.FC<{ phase: ExportPhase | null; startedAt: numb
       title={error || undefined}
       style={{
         display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        fontSize: 12,
-        lineHeight: 1.3,
-        margin: '4px 0 6px',
+        flexDirection: 'column',
+        gap: 8,
+        fontSize: 12.5,
+        lineHeight: 1.35,
+        margin: '8px 0 10px',
+        padding: '10px 12px',
+        borderRadius: 8,
+        border: `1px solid ${error ? 'rgba(180, 35, 24, 0.35)' : 'rgba(95, 157, 246, 0.35)'}`,
+        background: error ? 'rgba(180, 35, 24, 0.08)' : 'rgba(95, 157, 246, 0.10)',
         color: error ? '#b42318' : 'inherit',
-        opacity: error ? 1 : 0.75,
       }}
     >
       {phase ? (
         <>
-          <ExportSpinner size={12} />
-          <span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+            <ExportSpinner size={16} />
             {PHASE_TEXT[phase]}
-            {seconds >= 2 ? ` ${seconds}s` : ''}
+            <span style={{ marginLeft: 'auto', fontWeight: 400, opacity: 0.7 }}>{seconds}s</span>
+          </span>
+          <span aria-hidden="true" style={{ display: 'flex', gap: 4 }}>
+            {PHASE_ORDER.map((p, i) => (
+              <i
+                key={p}
+                style={{
+                  flex: 1,
+                  height: 4,
+                  borderRadius: 2,
+                  background: i <= step ? '#5f9df6' : 'rgba(127, 127, 127, 0.25)',
+                  transition: 'background 0.3s ease',
+                }}
+              />
+            ))}
+          </span>
+          <span style={{ opacity: 0.7 }}>
+            Step {step + 1} of {PHASE_ORDER.length}. A long date range can take a minute; the file saves by itself when it is ready.
           </span>
         </>
       ) : (
-        <span>Download failed. Please try again.</span>
+        <span>Download failed: {error}. Please try again.</span>
       )}
     </div>
   );
