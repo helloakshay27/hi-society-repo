@@ -19,6 +19,12 @@ import { useDynamicPermissions } from "@/hooks/useDynamicPermissions";
 import { useAccountingEvents } from '@/components/PostHogAccountingEvents';
 
 import { Switch } from "@/components/ui/switch";
+import {
+  buildInvoiceHtml,
+  buildReceiptHtml,
+  downloadHtmlAsPdf,
+  getSocietyInfo,
+} from "@/utils/invoicePdfTemplates";
 interface BillCharge {
   id: number;
   name: string;
@@ -379,7 +385,12 @@ const AccountingInvoiceDetails: React.FC = () => {
   const lateFeePayable = Number(bill?.late_fee_payable_total) || 0;
   // The invoice's payable amount and the payment prefill. Already includes every late fee — never add to it.
   const totalPayable = Number(bill?.total_payable_with_late_fees ?? principalBalanceDue) || 0;
-  const canReceivePayment = Boolean(bill?.bill_actions?.can_receive_payment);
+  // bill_actions decides when the backend sends it; without bill_actions, allow it while an amount is payable.
+  const isCancelled = (bill?.status || "").toLowerCase() === "cancelled";
+  const canReceivePayment =
+    bill?.bill_actions?.can_receive_payment !== undefined
+      ? Boolean(bill.bill_actions.can_receive_payment)
+      : !isCancelled && totalPayable > 0;
   const canWaive = shouldShow("Invoices", "update");
   const amountInWords = useMemo(
     () => `${numberToWords(totalAmount)} Rupees Only`,
@@ -445,59 +456,120 @@ const AccountingInvoiceDetails: React.FC = () => {
     }
   };
 
-  const handleDownloadInvoice = async () => {
+  // Centred preview of the invoice / receipt template. It shows the template itself (not a PDF in an
+  // iframe), so the browser can't turn the preview into a download; the PDF is made only on Download.
+  const [pdfPreview, setPdfPreview] = useState<{ html: string; fileName: string; title: string } | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const openPdfPreview = async (html: string, fileName: string, title: string) => {
+    setPdfPreview({ html, fileName, title });
+  };
+  const closePdfPreview = () => {
+    if (!downloadingPdf) setPdfPreview(null);
+  };
+  const downloadPreviewPdf = async () => {
+    if (!pdfPreview) return;
+    setDownloadingPdf(true);
     try {
-      const baseUrl = API_CONFIG.BASE_URL;
-      const token = API_CONFIG.TOKEN;
-      const response = await axios.get(
-        `${baseUrl}/lock_accounts/${lockAccountId}/lock_account_bills/${id}/generate_pdf.pdf`,
-        {
-          responseType: "blob",
-          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        }
-      );
-      const blobUrl = window.URL.createObjectURL(
-        new Blob([response.data], { type: "application/pdf" })
-      );
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = `Invoice-${bill?.bill_number || id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(blobUrl);
+      await downloadHtmlAsPdf(pdfPreview.html, pdfPreview.fileName);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast.error("Failed to download PDF");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  // Invoice PDF built on the front end from this page's data (src/utils/invoicePdfTemplates.ts).
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const handleDownloadInvoice = async () => {
+    if (!bill) return;
+    setDownloadingInvoice(true);
+    try {
+      const html = buildInvoiceHtml({
+        society: getSocietyInfo(),
+        billNumber: bill.bill_number || String(id),
+        status: bill.status || "Pending",
+        flat: bill.ledger_name || bill.lock_account_ledger?.name || "-",
+        billPeriod: bill.bill_period || "-",
+        dueDate: bill.due_date ? formatDateDMY(bill.due_date) : "-",
+        note: bill.note,
+        charges: charges.map((c) => ({ name: c.name, charge_type: c.charge_type, total_amount: Number(c.total_amount) || 0 })),
+        totalAmount: principalAmount,
+        principalPaid,
+        principalBalanceDue,
+        lateFeePayable,
+        totalPayable,
+        amountInWords, // invoice amount in words — same as the details page
+        lateFees: [
+          ...overdueCharges.map((f) => ({
+            name: f.name,
+            period: formatLateFeePeriod(f.period_start, f.period_end),
+            total_amount: Number(f.total_amount) || 0,
+            paid_amount: Number(f.paid_amount) || 0,
+            outstanding_amount: Number(f.outstanding_amount) || 0,
+            status:
+              f.status === "reversed"
+                ? "Waived"
+                : f.carried_to
+                ? `Payable on ${f.carried_to.bill_number || `#${f.carried_to.lock_account_bill_id}`}`
+                : f.payment_status || "-",
+          })),
+          ...previousLateFees.map((f) => ({
+            name: f.name,
+            invoice: f.bill_number || `#${f.lock_account_bill_id}`,
+            period: formatLateFeePeriod(f.period_start, f.period_end),
+            total_amount: Number(f.total_amount) || 0,
+            paid_amount: Number(f.paid_amount) || 0,
+            outstanding_amount: Number(f.outstanding_amount) || 0,
+            status: Number(f.paid_amount) > 0 ? "Part Payment" : "Pending",
+          })),
+        ],
+        payments: payments.map((p) => ({
+          id: p.id,
+          date: formatDateDMY(p.date),
+          amount: Number(p.amount) || 0,
+          method: p.method,
+          transaction_id: p.transaction_id,
+        })),
+      });
+      await openPdfPreview(html, `Invoice-${bill.bill_number || id}.pdf`, `Invoice #${bill.bill_number || id}`);
     } catch (error) {
       console.error("Error downloading invoice:", error);
       toast.error("Failed to download invoice");
+    } finally {
+      setDownloadingInvoice(false);
     }
   };
   const handlePrint = () => window.print();
 
-  // GET /lock_account_bills/:id/receipt_pdf?pid=<payment_id> — pid is the
-  // specific payment's own id from the Payment Details table below, not the
-  // bill id, since a bill can have more than one payment recorded against it.
+  // Payment receipt PDF built on the front end for one payment of the Payment Details table.
   const handleDownloadReceipt = async (paymentId: number) => {
+    if (!bill) return;
+    const payment = payments.find((p) => p.id === paymentId);
+    if (!payment) {
+      toast.error("Payment not found");
+      return;
+    }
     try {
-      const baseUrl = API_CONFIG.BASE_URL;
-      const token = API_CONFIG.TOKEN;
-      const response = await axios.get(
-        `${baseUrl}/lock_account_bills/${id}/receipt_pdf`,
-        {
-          params: { pid: paymentId },
-          responseType: "blob",
-          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        }
-      );
-      const blobUrl = window.URL.createObjectURL(
-        new Blob([response.data], { type: "application/pdf" })
-      );
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = `Receipt-${paymentId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(blobUrl);
+      const totalPaid = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const html = buildReceiptHtml({
+        society: getSocietyInfo(),
+        billNumber: bill.bill_number || String(id),
+        flat: bill.ledger_name || bill.lock_account_ledger?.name || "-",
+        billPeriod: bill.bill_period || "-",
+        payment: {
+          id: payment.id,
+          date: formatDateDMY(payment.date),
+          amount: Number(payment.amount) || 0,
+          method: payment.method,
+          transaction_id: payment.transaction_id,
+        },
+        amountInWords: `${numberToWords(Number(payment.amount) || 0)} Rupees Only`,
+        invoiceTotal: principalAmount,
+        totalPaid,
+        balanceDue: totalPayable,
+      });
+      await openPdfPreview(html, `Receipt-${paymentId}.pdf`, `Payment Receipt #${paymentId}`);
     } catch (error) {
       console.error("Error downloading receipt:", error);
       toast.error("Failed to download receipt");
@@ -700,10 +772,11 @@ const AccountingInvoiceDetails: React.FC = () => {
               {shouldShow("Invoices", "show") && (
                 <Button
                   onClick={handleDownloadInvoice}
+                  disabled={downloadingInvoice}
                   size="sm"
-                  className="bg-[#C72030] px-4 py-2 text-white hover:bg-[#A01020]"
+                  className="bg-[#C72030] px-4 py-2 text-white hover:bg-[#A01020] disabled:opacity-70"
                 >
-                  <Download className="mr-2 h-4 w-4" /> Download Invoice
+                  <Download className="mr-2 h-4 w-4" /> {downloadingInvoice ? "Preparing..." : "Download Invoice"}
                 </Button>
               )}
               {/* <Button
@@ -1280,6 +1353,43 @@ const AccountingInvoiceDetails: React.FC = () => {
               className="!rounded-lg bg-[#C72030] hover:bg-[#B8252F] px-8 text-white"
             >
               {waiving ? "Waiving..." : "Yes, Waive"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Centred PDF preview for the invoice / receipt */}
+      <Dialog open={!!pdfPreview} onOpenChange={(open) => !open && closePdfPreview()}>
+        <DialogContent className="w-[95vw] max-w-4xl overflow-hidden p-0 [&>button]:hidden">
+          <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <h2 className="text-lg font-medium text-gray-900">{pdfPreview?.title}</h2>
+            <Button variant="ghost" size="sm" onClick={closePdfPreview} className="h-6 w-6 p-0">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="flex justify-center bg-[#F6F4EE] p-4">
+            {pdfPreview && (
+              <iframe
+                srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#F6F4EE}body{display:flex;justify-content:center;padding:16px}.doc{box-shadow:0 2px 12px rgba(0,0,0,.08)}</style></head><body>${pdfPreview.html}</body></html>`}
+                title={pdfPreview.title}
+                className="h-[70vh] w-full rounded-md border border-gray-200 bg-[#F6F4EE]"
+              />
+            )}
+          </div>
+          <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <Button
+              onClick={closePdfPreview}
+              disabled={downloadingPdf}
+              className="h-10 px-6 !rounded-lg !border !border-black/10 !bg-white !text-black/70 hover:!border-black/30 hover:!text-black"
+            >
+              Close
+            </Button>
+            <Button
+              onClick={downloadPreviewPdf}
+              disabled={downloadingPdf}
+              className="!rounded-lg bg-[#C72030] hover:bg-[#B8252F] px-6 text-white disabled:opacity-70 [&_svg]:!text-white"
+            >
+              <Download className="mr-2 h-4 w-4" /> {downloadingPdf ? "Preparing..." : "Download"}
             </Button>
           </div>
         </DialogContent>
