@@ -37,7 +37,6 @@ export const RecentActivitySidebar: React.FC<RecentActivitySidebarProps> = ({
   const [isDownloading, setIsDownloading] = useState(false);
   const users = data?.users ?? [];
 
-<<<<<<< HEAD
   const handleDownload = async () => {
     if (isDownloading) return;
     setIsDownloading(true);
@@ -49,12 +48,10 @@ export const RecentActivitySidebar: React.FC<RecentActivitySidebarProps> = ({
       setIsDownloading(false);
     }
   };
-=======
-  const handleDownload = () => exportJob.run((onPhase) => downloadActiveUsersExport(filters, onPhase));
+  // Tell the top-bar panel when a download starts / ends (it stays open while one runs).
   React.useEffect(() => {
     onBusyChange?.(isDownloading);
   }, [isDownloading, onBusyChange]);
->>>>>>> e381becaa (POsthog dashbaords)
 
   return (
     <div className="recent-activity">

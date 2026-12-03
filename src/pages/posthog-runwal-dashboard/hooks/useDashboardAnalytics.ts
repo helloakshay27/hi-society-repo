@@ -201,17 +201,9 @@ export function useGrowth(filters: DashboardFilters, enabled: boolean = true) {
     queryKey: [
       'fm-adoption',
       'growth',
-<<<<<<< HEAD
-      filters.url || '',
-      filters.to,
-      filters.siteIds.join(','),
-      filters.devPlatform,
-      filters.displayView || '',
-=======
       // Every filter, the dashboard's API included: without them two dashboards (or two societies)
       // shared one cached answer.
       ...commonKey(filters),
->>>>>>> e381becaa (POsthog dashbaords)
     ],
     queryFn: () => fetchGrowth(filters),
     enabled,
