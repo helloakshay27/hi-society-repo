@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, FileText, TrendingUp, AlertCircle } from 'lucide-react';
+import { Download, Loader2, Eye, FileText, TrendingUp, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EnhancedTable } from '@/components/enhanced-table/EnhancedTable';
 import { Toaster } from '@/components/ui/sonner';
 import { BillingInvoicesFilterModal } from '@/components/BillingInvoicesFilterModal';
 import axios from 'axios';
+import { toast } from 'sonner';
 import { getFullUrl, getAuthHeader, API_CONFIG } from "@/config/apiConfig";
 import { useDynamicPermissions } from "@/hooks/useDynamicPermissions";
 import {
@@ -22,13 +23,11 @@ const ITEMS_PER_PAGE = 10;
 
 interface BillingInvoice {
   id: number;
-  billingPeriod: string;
-  dateOfInvoice: string;
-  invoiceNumber: string;
-  invoiceAmount: number;
-  totalDebits: number;
-  invoiceStatus: 'Paid' | 'Overdue' | 'Pending';
-  note: string;
+  bill_number: string;
+  due_date: string;
+  total_amount: number;
+  status: string;
+  note: string | null;
 }
 
 export default function BillingInvoices() {
@@ -36,14 +35,12 @@ export default function BillingInvoices() {
   const { shouldShow } = useDynamicPermissions();
   const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState('January');
+  const [selectedMonth, setSelectedMonth] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   // Stats
-  const [totalInvoices, setTotalInvoices] = useState(1);
-  const [overdueInvoices, setOverdueInvoices] = useState(0);
-  const [paidInvoices, setPaidInvoices] = useState(0);
 
   // Cleanup body overflow styles when component mounts
   useEffect(() => {
@@ -59,12 +56,14 @@ export default function BillingInvoices() {
     setLoading(true);
     try {
       const token = API_CONFIG.TOKEN || "";
-      const url = getFullUrl(`/lock_account_bills/lock_account_bill_list.json?token=${token}&society_id=9`);
+      const orgId = localStorage.getItem("org_id") || sessionStorage.getItem("org_id") || "71";
+      const url = getFullUrl(`/admin/organization_invoices?organization_id=${orgId}&token=${token}`);
       const response = await axios.get(url, { headers: { Authorization: getAuthHeader() } });
-      setInvoices(response.data.bills);
+      setInvoices(response.data?.bills ?? []);
       setCurrentPage(1);
     } catch (error) {
       console.error('Error fetching invoices:', error);
+      setInvoices([]);
     } finally {
       setLoading(false);
     }
@@ -72,14 +71,58 @@ export default function BillingInvoices() {
 
   useEffect(() => {
     fetchInvoices();
-  }, [selectedMonth]);
+  }, []);
+
+  const isOverdue = (b: BillingInvoice) =>
+    b.status?.toLowerCase() !== 'paid' && !!b.due_date && new Date(b.due_date) < new Date(new Date().toDateString());
+  const totalInvoices = invoices.length;
+  const paidInvoices = invoices.filter((b) => b.status?.toLowerCase() === 'paid').length;
+  const overdueInvoices = invoices.filter(isOverdue).length;
+
+  const monthOf = (d: string) => (d ? new Date(d).toLocaleString('en-US', { month: 'long' }) : '');
+  const visibleInvoices = selectedMonth ? invoices.filter((b) => monthOf(b.due_date) === selectedMonth) : invoices;
+
+  const handleDownload = async (item: BillingInvoice) => {
+    setDownloadingId(item.id);
+    try {
+      const token = API_CONFIG.TOKEN || "";
+      const res = await axios.get(getFullUrl(`/admin/organization_invoices/${item.id}?token=${token}`), {
+        headers: { Authorization: getAuthHeader() },
+      });
+      const pdfUrl: string | undefined = res.data?.bill?.pdf_url;
+      if (!pdfUrl) {
+        toast.error('Invoice PDF is not available.');
+        return;
+      }
+      const fileName = `invoice_${item.bill_number || item.id}.pdf`;
+      try {
+        const blob = (await axios.get(pdfUrl, { responseType: 'blob' })).data as Blob;
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(href);
+      } catch {
+        // Storage host may block cross-origin reads; open the file directly instead.
+        window.open(pdfUrl, '_blank', 'noopener');
+      }
+    } catch (error) {
+      console.error('Error downloading invoice:', error);
+      toast.error('Failed to download invoice.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const handleViewInvoice = (id: number) => {
     navigate(`/loyalty/billing-invoices/${id}`);
   };
 
-  const totalPages = Math.ceil(invoices.length / ITEMS_PER_PAGE) || 1;
-  const paginatedInvoices = invoices.slice(
+  const totalPages = Math.ceil(visibleInvoices.length / ITEMS_PER_PAGE) || 1;
+  const paginatedInvoices = visibleInvoices.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
@@ -183,14 +226,13 @@ export default function BillingInvoices() {
   };
 
   const columns = [
-    { key: 'action', label: 'Action', sortable: false },
-    { key: 'billingPeriod', label: 'Billing Period', sortable: true },
+    // { key: 'action', label: 'Action', sortable: false },
     { key: 'due_date', label: 'Date Of Invoice', sortable: true },
     { key: 'bill_number', label: 'Invoice Number', sortable: true },
     { key: 'total_amount', label: 'Invoice Amount', sortable: true },
-    { key: 'total_amount', label: 'Total Debits', sortable: true },
     { key: 'status', label: 'Invoice Status', sortable: true },
     { key: 'note', label: 'Notes', sortable: true },
+    { key: 'download', label: 'Download', sortable: false },
   ];
 
   const renderCell = (item: BillingInvoice, columnKey: string) => {
@@ -210,6 +252,28 @@ export default function BillingInvoices() {
           )}
           </div>
         );
+      case 'download':
+        return (
+          <div className="flex justify-center">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleDownload(item)}
+            disabled={downloadingId === item.id}
+            title="Download Invoice"
+          >
+            {downloadingId === item.id ? (
+              <Loader2 className="w-4 h-4 animate-spin text-gray-700" />
+            ) : (
+              <Download className="w-4 h-4 text-gray-700" />
+            )}
+          </Button>
+          </div>
+        );
+      case 'total_amount':
+        return formatCurrency(item.total_amount);
+      case 'status':
+        return isOverdue(item) ? 'Overdue' : item.status || '-';
       default:
         return String(item[columnKey as keyof BillingInvoice] ?? "-");
     }
@@ -274,7 +338,7 @@ export default function BillingInvoices() {
       {/* Invoices Table */}
       <div className="">
         <EnhancedTable
-          storageKey="billing-invoices-table"
+          storageKey="billing-invoices-table-v2"
           data={paginatedInvoices}
           columns={columns}
           renderCell={renderCell}
