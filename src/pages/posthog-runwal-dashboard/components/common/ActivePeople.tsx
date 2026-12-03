@@ -74,7 +74,7 @@ export function useActivePeople() {
         const names = new Map(societies.map((s) => [String(s.id), s.name]));
         const columns: DrawerColumn<UserJourneyPerson>[] = [
           { key: 'name', label: 'User', value: personName, render: (u) => <span className="cpn">{personName(u)}</span> },
-          { key: 'society', label: 'Project', value: (u) => (u.society_id ? names.get(String(u.society_id)) || `Society ${u.society_id}` : '—') },
+          { key: 'society', label: 'Project', value: (u) => (u.society_id ? names.get(String(u.society_id)) || 'Other project' : '—') },
           { key: 'phase', label: 'Phase', value: (u) => u.phase || '—' },
           { key: 'sessions', label: 'Sessions', num: true, value: (u) => u.sessions },
           { key: 'last_seen', label: 'Last active', num: true, value: (u) => u.last_seen || '', render: (u) => fmtSeen(u.last_seen) },

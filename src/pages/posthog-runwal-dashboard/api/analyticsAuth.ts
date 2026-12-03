@@ -11,6 +11,8 @@ export function analyticsToken(): string {
       localStorage.getItem('token') ||
       localStorage.getItem('access_token') ||
       sessionStorage.getItem('access_token') ||
+      // Lease Management's login (rental app) saves its JWT as authToken.
+      localStorage.getItem('authToken') ||
       ''
     );
   } catch {

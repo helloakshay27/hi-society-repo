@@ -44,6 +44,8 @@ interface FilterBarProps {
   // Godrej, K Raheja, La Circle): the user's Hi Society societies, as in the Hi Society header.
   // "all" = every society. Hidden unless showSocietyFilter.
   showSocietyFilter?: boolean;
+  /** The site dropdown of the site-wise (commercial) dashboards: `sites`, `selectedSiteId`, `onSelectSite`. */
+  showSiteFilter?: boolean;
   societies?: SiteLookupItem[];
   selectedSocietyId?: string;
   onSelectSociety?: (societyId: string) => void;
@@ -73,6 +75,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onSelectSite,
   isSitesLoading,
   showSocietyFilter = false,
+  showSiteFilter = false,
   societies = [],
   selectedSocietyId = "all",
   onSelectSociety,
@@ -231,6 +234,26 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           </div>
         )}
       </div>
+
+      {showSiteFilter && (
+        <label className="ctrl" title="Site">
+          <span className="ic">🏢</span>
+          <select
+            aria-label="Site"
+            value={selectedSiteId}
+            onChange={(e) => onSelectSite(e.target.value)}
+            disabled={isSitesLoading}
+          >
+            <option value="all">{isSitesLoading ? "Loading sites…" : "All Sites"}</option>
+            {sites.map((site) => (
+              <option key={site.id} value={site.id}>
+                {site.name}
+              </option>
+            ))}
+          </select>
+          <span className="chev">▾</span>
+        </label>
+      )}
 
       {showSocietyFilter && (
         <label className="ctrl" title="Society">

@@ -183,6 +183,10 @@ const OrganizationUpdate = lazy(() => import("@/pages/OrganizationUpdate"));
 const ProjectDetailsCreate = lazy(() => import("@/pages/ProjectDetailsCreate"));
 const ProjectDetailsEdit = lazy(() => import("@/pages/ProjectDetailsEdit"));
 const ProjectDetails = lazy(() => import("@/pages/ProjectDetails"));
+const PublicDirectoryList = lazy(() => import("@/pages/PublicDirectoryList"));
+const PublicDirectoryForm = lazy(() => import("@/pages/PublicDirectoryForm"));
+const PublicDirectoryDetails = lazy(() => import("@/pages/PublicDirectoryDetails"));
+const QuickCallIcons = lazy(() => import("@/pages/QuickCallIcons"));
 const UserVehicleList = lazy(() => import("@/pages/UserVehicleList"));
 const UserVehicleAdd = lazy(() => import("@/pages/UserVehicleAdd"));
 const UserVehicleDetails = lazy(() => import("@/pages/UserVehicleDetails"));
@@ -1472,6 +1476,26 @@ export const setupMemberRoutes = (
     <Route
       path="/bms/business-directory/list"
       Component={withSuspense(BMSBusinessDirectoryList)}
+    />
+    <Route
+      path="/bms/business-directory/public-directory"
+      Component={withSuspense(PublicDirectoryList)}
+    />
+    <Route
+      path="/bms/business-directory/public-directory/add"
+      Component={withSuspense(PublicDirectoryForm)}
+    />
+    <Route
+      path="/bms/business-directory/public-directory/:id/edit"
+      Component={withSuspense(PublicDirectoryForm)}
+    />
+    <Route
+      path="/bms/business-directory/public-directory/:id"
+      Component={withSuspense(PublicDirectoryDetails)}
+    />
+    <Route
+      path="/bms/business-directory/quick-call-icons"
+      Component={withSuspense(QuickCallIcons)}
     />
     <Route
       path="/business-directory/view/:id"

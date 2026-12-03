@@ -10,6 +10,8 @@ export interface SavedView {
   range: { days: number; label: string; from: string; to: string; custom: boolean };
   dev: DevicePlatform;
   societyId: string;
+  /** The site dropdown (site-wise dashboards); 'all' elsewhere. */
+  siteId?: string;
   segment: 'all' | 'pre' | 'post';
   page: PageId;
 }
@@ -44,6 +46,7 @@ export function defaultView(today: Date = new Date()): SavedView {
     range: { days: 30, label: PRESETS[30], ...presetRange(30, today), custom: false },
     dev: 'all',
     societyId: 'all',
+    siteId: 'all',
     segment: 'all',
     page: 'pgTraffic',
   };
@@ -75,6 +78,7 @@ export function loadView(dashboard: string, today: Date = new Date()): SavedView
   if (typeof saved.societyId === 'string' && (saved.societyId === 'all' || SOCIETY.test(saved.societyId))) {
     view.societyId = saved.societyId;
   }
+  if (typeof saved.siteId === 'string' && (saved.siteId === 'all' || SOCIETY.test(saved.siteId))) view.siteId = saved.siteId;
   if (['all', 'pre', 'post'].includes(saved.segment)) view.segment = saved.segment;
   if (['pgTraffic', 'pgAdopt', 'pgFlows'].includes(saved.page)) view.page = saved.page;
   return view;

@@ -301,6 +301,18 @@ export const HiSocietySidebar: React.FC = () => {
               icon: Building2,
               path: "/bms/business-directory/list",
             },
+            // {
+            //   id: "public-directory",
+            //   label: "Public Directory",
+            //   icon: Phone,
+            //   path: "/bms/business-directory/public-directory",
+            // },
+            // {
+            //   id: "quick-call-icons",
+            //   label: "Quick Call Icons",
+            //   icon: SettingsIcon,
+            //   path: "/bms/business-directory/quick-call-icons",
+            // },
           ],
         },
         {

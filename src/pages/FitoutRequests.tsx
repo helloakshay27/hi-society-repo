@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Heading } from "@/components/ui/heading";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit, Eye, Settings, Mail, Users, UserCheck, Clock, XCircle, X } from "lucide-react";
+import { Plus, Edit, Eye, Settings, Mail, Users, UserCheck, Clock, XCircle, X, ChevronDown, Search } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EnhancedTable } from "../components/enhanced-table/EnhancedTable";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationPrevious, PaginationLink, PaginationNext } from '@/components/ui/pagination';
@@ -15,6 +15,159 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { apiClient } from "@/utils/apiClient";
+
+// option shape for the advance-filter dropdowns
+interface FilterOption {
+  id: number;
+  name: string;
+}
+
+interface AdvanceFilters {
+  categoryIds: number[];
+  towerIds: number[];
+  flatIds: number[];
+  statusIds: number[];
+}
+
+const EMPTY_FILTERS: AdvanceFilters = { categoryIds: [], towerIds: [], flatIds: [], statusIds: [] };
+
+// reads q[x][]=1&q[x][]=2 (or q[x]=1,2) from the page URL
+const readIdsParam = (params: URLSearchParams, key: string): number[] => {
+  const values = [...params.getAll(`q[${key}][]`), ...params.getAll(`q[${key}]`)];
+  return values
+    .flatMap((v) => v.split(","))
+    .map((v) => Number(v.trim()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+};
+
+// MM/DD/YYYY
+const formatFilterDate = (date: Date) =>
+  `${(date.getMonth() + 1).toString().padStart(2, "0")}/${date.getDate().toString().padStart(2, "0")}/${date.getFullYear()}`;
+
+// searchable multi-select with checkboxes. Self-contained (no MUI popper / portal) so it
+// opens reliably inside the Radix filter dialog.
+const SearchableMultiSelect: React.FC<{
+  label: string;
+  placeholder: string;
+  options: FilterOption[];
+  value: number[];
+  onChange: (ids: number[]) => void;
+  disabled?: boolean;
+  loading?: boolean;
+  noOptionsText?: string;
+}> = ({ label, placeholder, options, value, onChange, disabled, loading, noOptionsText }) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  // close on click outside
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+
+  const selected = options.filter((o) => value.includes(o.id));
+  const term = query.trim().toLowerCase();
+  const visible = term ? options.filter((o) => o.name.toLowerCase().includes(term)) : options;
+  const allVisibleSelected = visible.length > 0 && visible.every((o) => value.includes(o.id));
+
+  const toggle = (id: number) =>
+    onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  const toggleAllVisible = () => {
+    const ids = visible.map((o) => o.id);
+    onChange(allVisibleSelected ? value.filter((v) => !ids.includes(v)) : Array.from(new Set([...value, ...ids])));
+  };
+
+  const summary =
+    selected.length === 0
+      ? placeholder
+      : selected.length <= 2
+      ? selected.map((o) => o.name).join(", ")
+      : `${selected.length} selected`;
+
+  return (
+    <div className="flex flex-col gap-1.5 min-w-0 relative" ref={wrapRef}>
+      <label className="text-xs font-semibold text-[rgba(26,26,24,.68)]">{label}</label>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className={`w-full min-h-[44px] border border-[rgba(26,26,24,.08)] rounded-xl bg-white text-[13.5px] font-medium px-3.5 flex items-center justify-between gap-2 text-left outline-none transition-[border-color,box-shadow] focus:border-[#1A1A18] ${
+          disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+        } ${selected.length ? "text-[#1A1A18]" : "text-[rgba(26,26,24,.48)]"}`}
+      >
+        <span className="truncate">{summary}</span>
+        <span className="flex items-center gap-1 shrink-0">
+          {selected.length > 0 && !disabled && (
+            <span
+              role="button"
+              aria-label={`Clear ${label}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange([]);
+              }}
+              className="p-0.5 rounded hover:bg-[#F5F4F0]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </span>
+          )}
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </span>
+      </button>
+
+      {open && !disabled && (
+        <div className="absolute left-0 right-0 top-full mt-1 z-[1100] rounded-xl border border-[rgba(26,26,24,.12)] bg-white shadow-lg">
+          <div className="p-2 border-b border-[rgba(26,26,24,.08)]">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[rgba(26,26,24,.48)]" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Search ${label.toLowerCase()}...`}
+                className="w-full h-9 pl-8 pr-2 text-[13px] border border-[rgba(26,26,24,.12)] rounded-lg outline-none focus:border-[#1A1A18]"
+              />
+            </div>
+          </div>
+          <div className="max-h-[220px] overflow-y-auto py-1">
+            {loading ? (
+              <div className="px-3 py-2 text-[13px] text-[rgba(26,26,24,.48)]">Loading...</div>
+            ) : visible.length === 0 ? (
+              <div className="px-3 py-2 text-[13px] text-[rgba(26,26,24,.48)]">{noOptionsText || "No options"}</div>
+            ) : (
+              <>
+                <label className="flex items-center gap-2 px-3 py-1.5 text-[13px] font-semibold cursor-pointer hover:bg-[#F5F4F0] border-b border-[rgba(26,26,24,.06)]">
+                  <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} className="w-4 h-4 accent-[#1A1A18]" />
+                  Select All ({visible.length})
+                </label>
+                {visible.map((o) => (
+                  <label key={o.id} className="flex items-center gap-2 px-3 py-1.5 text-[13px] cursor-pointer hover:bg-[#F5F4F0]">
+                    <input
+                      type="checkbox"
+                      checked={value.includes(o.id)}
+                      onChange={() => toggle(o.id)}
+                      className="w-4 h-4 accent-[#1A1A18]"
+                    />
+                    <span className="truncate">{o.name}</span>
+                  </label>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface FitoutRequestItem {
   id: number;
@@ -81,13 +234,18 @@ const FitoutRequests: React.FC = () => {
     if (dateRangeParam) {
       const parts = dateRangeParam.split(" - ");
       if (parts.length === 2) {
-        const [fromStr, toStr] = parts;
-        const [fromDay, fromMonth, fromYear] = fromStr.split("/").map(Number);
-        const [toDay, toMonth, toYear] = toStr.split("/").map(Number);
-        return {
-          from: new Date(fromYear, fromMonth - 1, fromDay),
-          to: new Date(toYear, toMonth - 1, toDay),
+        // MM/DD/YYYY or YYYY-MM-DD
+        const parse = (str: string) => {
+          if (str.includes("-")) {
+            const [y, m, d] = str.split("-").map(Number);
+            return new Date(y, m - 1, d);
+          }
+          const [m, d, y] = str.split("/").map(Number);
+          return new Date(y, m - 1, d);
         };
+        const from = parse(parts[0].trim());
+        const to = parse(parts[1].trim());
+        if (!isNaN(from.getTime()) && !isNaN(to.getTime())) return { from, to };
       }
     }
     return undefined;
@@ -97,7 +255,91 @@ const FitoutRequests: React.FC = () => {
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
 
-  const fetchFitoutRequestsData = useCallback(async (page: number = 1, statusFilter: string | null = null, search: string = "", dateRangeValue?: DateRange) => {
+  // advance filters: applied (sent to the API) + draft (edited inside the dialog)
+  const [appliedFilters, setAppliedFilters] = useState<AdvanceFilters>(() => ({
+    categoryIds: readIdsParam(searchParams, "category_ids"),
+    towerIds: readIdsParam(searchParams, "tower_ids"),
+    flatIds: readIdsParam(searchParams, "flat_ids"),
+    statusIds: readIdsParam(searchParams, "status_ids"),
+  }));
+  const [draftFilters, setDraftFilters] = useState<AdvanceFilters>(EMPTY_FILTERS);
+  const [categoryOptions, setCategoryOptions] = useState<FilterOption[]>([]);
+  const [towerOptions, setTowerOptions] = useState<FilterOption[]>([]);
+  const [statusOptions, setStatusOptions] = useState<FilterOption[]>([]);
+  const [flatOptions, setFlatOptions] = useState<(FilterOption & { towerId: number })[]>([]);
+  const [flatsLoading, setFlatsLoading] = useState(false);
+
+  // category / tower / status options — loaded once
+  useEffect(() => {
+    const idSociety = localStorage.getItem("selectedSocietyId") || "";
+    const toOptions = (list: any[], nameKey = "name"): FilterOption[] =>
+      (Array.isArray(list) ? list : [])
+        .filter((o) => o && o.id != null)
+        .map((o) => ({ id: Number(o.id), name: String(o[nameKey] ?? o.name ?? o.id) }));
+
+    apiClient
+      .get("/crm/admin/fitout_categories.json")
+      .then((res) => setCategoryOptions(toOptions(res.data?.fitout_categories ?? res.data)))
+      .catch(() => setCategoryOptions([]));
+    apiClient
+      .get("/crm/admin/fitout_requests/fitout_statuses.json")
+      .then((res) => setStatusOptions(toOptions(res.data?.data ?? res.data)))
+      .catch(() => setStatusOptions([]));
+    if (idSociety) {
+      apiClient
+        .get(`/get_society_blocks.json?society_id=${idSociety}`)
+        .then((res) => setTowerOptions(toOptions(res.data?.society_blocks ?? res.data)))
+        .catch(() => setTowerOptions([]));
+    }
+  }, []);
+
+  // flats of the towers picked in the dialog
+  const draftTowerKey = draftFilters.towerIds.join(",");
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const idSociety = localStorage.getItem("selectedSocietyId") || "";
+    const towerIds = draftTowerKey ? draftTowerKey.split(",").map(Number) : [];
+    if (!towerIds.length || !idSociety) {
+      setFlatOptions([]);
+      return;
+    }
+    let ignore = false;
+    setFlatsLoading(true);
+    Promise.all(
+      towerIds.map((towerId) =>
+        apiClient
+          .get(`/get_society_flats.json?society_block_id=${towerId}&society_id=${idSociety}`)
+          .then((res) => {
+            const towerName = towerOptions.find((t) => t.id === towerId)?.name;
+            const list: any[] = res.data?.society_flats ?? [];
+            return list
+              .filter((f) => f && f.id != null)
+              .map((f) => ({
+                id: Number(f.id),
+                name: towerIds.length > 1 && towerName ? `${towerName} - ${f.flat_no ?? f.id}` : String(f.flat_no ?? f.id),
+                towerId,
+              }));
+          })
+          .catch(() => [])
+      )
+    )
+      .then((lists) => {
+        if (ignore) return;
+        const flats = lists.flat();
+        setFlatOptions(flats);
+        // drop picked flats that no longer belong to a picked tower
+        const validIds = new Set(flats.map((f) => f.id));
+        setDraftFilters((prev) => ({ ...prev, flatIds: prev.flatIds.filter((id) => validIds.has(id)) }));
+      })
+      .finally(() => {
+        if (!ignore) setFlatsLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [draftTowerKey, isFilterOpen, towerOptions]);
+
+  const fetchFitoutRequestsData = useCallback(async (page: number = 1, statusFilter: string | null = null, search: string = "", dateRangeValue?: DateRange, filters: AdvanceFilters = EMPTY_FILTERS) => {
     try {
       setLoading(true);
 
@@ -108,14 +350,19 @@ const FitoutRequests: React.FC = () => {
       if (statusFilter) {
         url += `&status_filter=${encodeURIComponent(statusFilter)}`;
       }
+      // q[category_ids][]=180&q[category_ids][]=181 …
+      const addIds = (key: string, ids: number[]) => {
+        ids.forEach((id) => {
+          url += `&q[${key}][]=${id}`;
+        });
+      };
+      addIds("category_ids", filters.categoryIds);
+      addIds("tower_ids", filters.towerIds);
+      addIds("flat_ids", filters.flatIds);
+      addIds("status_ids", filters.statusIds);
       if (dateRangeValue?.from && dateRangeValue?.to) {
-        const formatDate = (date: Date) => {
-          const day = date.getDate().toString().padStart(2, '0');
-          const month = (date.getMonth() + 1).toString().padStart(2, '0');
-          const year = date.getFullYear();
-          return `${day}/${month}/${year}`;
-        };
-        url += `&q[date_range]=${encodeURIComponent(`${formatDate(dateRangeValue.from)} - ${formatDate(dateRangeValue.to)}`)}`;
+        // q[date_range]=11/01/2026 - 11/30/2026 (MM/DD/YYYY)
+        url += `&q[date_range]=${encodeURIComponent(`${formatFilterDate(dateRangeValue.from)} - ${formatFilterDate(dateRangeValue.to)}`)}`;
       }
 
       const response = await axios.get(
@@ -161,8 +408,8 @@ const FitoutRequests: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchFitoutRequestsData(currentPage, activeFilter, searchTerm, dateRange);
-  }, [fetchFitoutRequestsData, currentPage, activeFilter, searchTerm, dateRange]);
+    fetchFitoutRequestsData(currentPage, activeFilter, searchTerm, dateRange, appliedFilters);
+  }, [fetchFitoutRequestsData, currentPage, activeFilter, searchTerm, dateRange, appliedFilters]);
 
   const handleGlobalSearch = (term: string) => {
     setSearchTerm(term);
@@ -191,14 +438,19 @@ const FitoutRequests: React.FC = () => {
     if (isFilterOpen) {
       setFilterStartDate(dateRange?.from ? formatDateToHTML(dateRange.from) : '');
       setFilterEndDate(dateRange?.to ? formatDateToHTML(dateRange.to) : '');
+      setDraftFilters(appliedFilters);
     }
-  }, [isFilterOpen, dateRange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFilterOpen]);
 
   const handleFilterApply = () => {
     const fromDate = parseHTMLDate(filterStartDate);
     const toDate = parseHTMLDate(filterEndDate);
-    if (fromDate && toDate) {
-      handleDateRangeChange({ from: fromDate, to: toDate });
+    // dates are optional, but if one is picked both are needed
+    if ((fromDate && toDate) || (!filterStartDate && !filterEndDate)) {
+      setDateRange(fromDate && toDate ? { from: fromDate, to: toDate } : undefined);
+      setAppliedFilters(draftFilters);
+      setCurrentPage(1);
       setIsFilterOpen(false);
     } else {
       toast.error("Please select both start and end dates", {
@@ -214,6 +466,13 @@ const FitoutRequests: React.FC = () => {
   };
 
   const handleFilterReset = () => {
+    setFilterStartDate("");
+    setFilterEndDate("");
+    setDraftFilters(EMPTY_FILTERS);
+    setFlatOptions([]);
+    setAppliedFilters(EMPTY_FILTERS);
+    setDateRange(undefined);
+    setCurrentPage(1);
     setIsFilterOpen(false);
   };
 
@@ -919,9 +1178,48 @@ variant="ghost"
               <X className="w-4 h-4" />
             </button>
             <div id="fitout-filter-description" className="sr-only">
-              Filter fitout requests by date range
+              Filter fitout requests by category, tower, flat, status and date range
             </div>
           </DialogHeader>
+
+          <div className="pt-1 mb-5">
+            <div className="text-[10px] font-bold tracking-[0.09em] uppercase text-[rgba(26,26,24,.48)] mb-3.5">
+              Request Details
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[14px]">
+              <SearchableMultiSelect
+                label="Category"
+                placeholder="Search category"
+                options={categoryOptions}
+                value={draftFilters.categoryIds}
+                onChange={(ids) => setDraftFilters((prev) => ({ ...prev, categoryIds: ids }))}
+              />
+              <SearchableMultiSelect
+                label="Status"
+                placeholder="Search status"
+                options={statusOptions}
+                value={draftFilters.statusIds}
+                onChange={(ids) => setDraftFilters((prev) => ({ ...prev, statusIds: ids }))}
+              />
+              <SearchableMultiSelect
+                label="Tower"
+                placeholder="Search tower"
+                options={towerOptions}
+                value={draftFilters.towerIds}
+                onChange={(ids) => setDraftFilters((prev) => ({ ...prev, towerIds: ids }))}
+              />
+              <SearchableMultiSelect
+                label="Flat"
+                placeholder={draftFilters.towerIds.length ? "Search flat" : "Select tower first"}
+                options={flatOptions}
+                value={draftFilters.flatIds}
+                loading={flatsLoading}
+                disabled={!draftFilters.towerIds.length}
+                noOptionsText={flatsLoading ? "Loading flats..." : "No flats found"}
+                onChange={(ids) => setDraftFilters((prev) => ({ ...prev, flatIds: ids }))}
+              />
+            </div>
+          </div>
 
           <div className="pt-1">
             <div className="text-[10px] font-bold tracking-[0.09em] uppercase text-[rgba(26,26,24,.48)] mb-3.5">

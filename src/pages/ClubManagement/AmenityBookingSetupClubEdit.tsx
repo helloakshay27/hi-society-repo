@@ -1156,19 +1156,19 @@ export const EditBookingSetupClubPage = () => {
                 sgstPercentage: data.sgst || "",
                 igstPercentage: data.igst || "",
                 bookingAllowedBefore: {
-                    day: data.bb_dhm.d || "",
-                    hour: data.bb_dhm.h || "",
-                    minute: data.bb_dhm.m || "",
+                    day: String(data.bb_dhm?.d ?? ""),
+                    hour: String(data.bb_dhm?.h ?? ""),
+                    minute: String(data.bb_dhm?.m ?? ""),
                 },
                 advanceBooking: {
-                    day: data.ab_dhm.d || "",
-                    hour: data.ab_dhm.h || "",
-                    minute: data.ab_dhm.m || "",
+                    day: String(data.ab_dhm?.d ?? ""),
+                    hour: String(data.ab_dhm?.h ?? ""),
+                    minute: String(data.ab_dhm?.m ?? ""),
                 },
                 canCancelBefore: {
-                    day: data.cb_dhm.d || "",
-                    hour: data.cb_dhm.h || "",
-                    minute: data.cb_dhm.m || "",
+                    day: String(data.cb_dhm?.d ?? ""),
+                    hour: String(data.cb_dhm?.h ?? ""),
+                    minute: String(data.cb_dhm?.m ?? ""),
                 },
                 facilityBookings:
                     transformedFacilityBookings.length > 0
@@ -1659,10 +1659,7 @@ export const EditBookingSetupClubPage = () => {
                                     value={formData.facilityName}
                                     onChange={(e) => {
                                         const value = e.target.value;
-                                        // Only allow letters and spaces, no numbers
-                                        if (/^[a-zA-Z\s]*$/.test(value)) {
-                                            setFormData({ ...formData, facilityName: value });
-                                        }
+                                        setFormData({ ...formData, facilityName: value });
                                     }}
                                     variant="outlined"
                                     required

@@ -95,6 +95,8 @@ const commonKey = (f: DashboardFilters) => [
   f.deviceType || '',
   f.includeAnonymous ? 'anon' : '',
   (f.societyIds || []).join(','),
+  (f.scopeSiteIds || []).join(','),
+  f.anyDevice ? 'any-device' : '',
 ];
 
 // ==========================================
@@ -186,11 +188,9 @@ export function useAdoptionTrend(filters: DashboardFilters, enabled: boolean = t
     queryKey: [
       'fm-adoption',
       'adoption_trend',
-      filters.url || '',
-      filters.to,
-      filters.siteIds.join(','),
-      filters.devPlatform,
-      filters.displayView || '',
+      // Every filter, the dashboard's API included: without them two dashboards (or two societies)
+      // shared one cached answer.
+      ...commonKey(filters),
     ],
     queryFn: () => fetchAdoptionTrend(filters),
     enabled,
@@ -203,12 +203,9 @@ export function useGrowth(filters: DashboardFilters, enabled: boolean = true) {
     queryKey: [
       'fm-adoption',
       'growth',
-      filters.url || '',
-      filters.from,
-      filters.to,
-      filters.siteIds.join(','),
-      filters.devPlatform,
-      filters.displayView || '',
+      // Every filter, the dashboard's API included: without them two dashboards (or two societies)
+      // shared one cached answer.
+      ...commonKey(filters),
     ],
     queryFn: () => fetchGrowth(filters),
     enabled,
@@ -221,11 +218,9 @@ export function useRetention(filters: DashboardFilters, enabled: boolean = true)
     queryKey: [
       'fm-adoption',
       'retention',
-      filters.url || '',
-      filters.to,
-      filters.siteIds.join(','),
-      filters.devPlatform,
-      filters.displayView || '',
+      // Every filter, the dashboard's API included: without them two dashboards (or two societies)
+      // shared one cached answer.
+      ...commonKey(filters),
     ],
     queryFn: () => fetchRetention(filters),
     enabled,

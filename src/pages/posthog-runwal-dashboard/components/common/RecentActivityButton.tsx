@@ -9,10 +9,12 @@ import { RecentActivitySidebar } from './RecentActivitySidebar';
 
 export const RecentActivityButton: React.FC<{ filters: DashboardFilters; sitesSettled?: boolean }> = ({ filters, sitesSettled }) => {
   const [open, setOpen] = useState(false);
+  // While a download runs the panel stays open (its loader and the file's arrival live in it).
+  const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || busy) return;
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -23,7 +25,7 @@ export const RecentActivityButton: React.FC<{ filters: DashboardFilters; sitesSe
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, busy]);
 
   return (
     <div className="ra-wrap" ref={ref}>
@@ -32,8 +34,9 @@ export const RecentActivityButton: React.FC<{ filters: DashboardFilters; sitesSe
         className={`ra-btn${open ? ' on' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        title="Recent activity"
+        onClick={() => !busy && setOpen((o) => !o)}
+        title={busy ? 'Preparing the download…' : 'Recent activity'}
+        aria-busy={busy || undefined}
       >
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="10" cy="10" r="7.2" />
@@ -43,7 +46,7 @@ export const RecentActivityButton: React.FC<{ filters: DashboardFilters; sitesSe
       </button>
       {open && (
         <div className="ra-panel" role="dialog" aria-label="Recent activity">
-          <RecentActivitySidebar filters={filters} sitesSettled={sitesSettled} />
+          <RecentActivitySidebar filters={filters} sitesSettled={sitesSettled} onBusyChange={setBusy} />
         </div>
       )}
     </div>

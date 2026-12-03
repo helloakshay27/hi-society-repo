@@ -29,7 +29,7 @@ import {
   stripScopeFromUrl,
 } from "./api/api";
 import { DashboardFilters } from "./api/types";
-import { getToken, getBaseUrlDomain } from "../../utils/auth";
+import { getToken, getBaseUrlDomain, getUser } from "../../utils/auth";
 import "./styles/dashboard.css";
 
 function PosthogRunwalDashboardContent({

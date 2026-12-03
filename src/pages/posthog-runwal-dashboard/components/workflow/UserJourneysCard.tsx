@@ -24,7 +24,7 @@ import {
  * wireframe: people -> one person's sessions -> every step of one session. Live data from the analytics API;
  * every page filter applies (dates, platform, Post Sales / Post Possession, society), the module chosen above
  * does not. showSociety={false} (Runwal CP, My Piramal, Kalpataru: apps that stamp no society) drops the
- * Site ID and Society columns.
+ * Society column. The site / society id itself is never shown or downloaded (only the society's name).
  */
 
 const PER = 20;
@@ -125,9 +125,6 @@ const downloadCsv = (name: string, text: string) => {
 };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'person';
 
-/* ---------- small pieces ---------- */
-const IdCell: React.FC<{ v?: string | null }> = ({ v }) =>
-  v ? <span className="uj-id">{v}</span> : <span className="uj-nil">—</span>;
 const EndPill: React.FC<{ e: UserJourneyEnding }> = ({ e }) => <span className={`uj-pill ${e}`}>{END_LABEL[e]}</span>;
 const Pager: React.FC<{ n: number; page: number; onGo: (p: number) => void }> = ({ n, page, onGo }) => {
   const pages = Math.max(1, Math.ceil(n / PER));
@@ -140,6 +137,7 @@ const Pager: React.FC<{ n: number; page: number; onGo: (p: number) => void }> = 
   );
 };
 
+/* ---------- small pieces ---------- */
 interface UserJourneysCardProps {
   filters: DashboardFilters;
   /** The user's societies (the society dropdown's list), to name a person's society. */
@@ -147,7 +145,7 @@ interface UserJourneysCardProps {
   /** The page's date range label, e.g. "Last 30 days". */
   rangeLabel?: string;
   enabled?: boolean;
-  /** Site ID and Society columns; false on a dashboard whose app stamps no society (Runwal CP). */
+  /** The Society column; false on a dashboard whose app stamps no society (Runwal CP). */
   showSociety?: boolean;
 }
 
@@ -269,8 +267,8 @@ export const UserJourneysCard: React.FC<UserJourneysCardProps> = ({ filters, soc
         const all = await fetchUserJourneys(filters, { q: search, sort: sortK, dir: sortDir, perPage: 'all' });
         const people = all.people || [];
         downloadCsv(`user_journey_people_${filters.from}_to_${filters.to}.csv`, showSociety
-          ? toCsv(['First name', 'Last name', 'Site ID', 'Society', 'Sessions', 'Last active'],
-                  people.map((r) => [r.first_name, r.last_name, r.society_id, societyName(r.society_id), r.sessions, ago(r.last_seen)]))
+          ? toCsv(['First name', 'Last name', 'Society', 'Sessions', 'Last active'],
+                  people.map((r) => [r.first_name, r.last_name, societyName(r.society_id) || '', r.sessions, ago(r.last_seen)]))
           : toCsv(['First name', 'Last name', 'Sessions', 'Last active'],
                   people.map((r) => [r.first_name, r.last_name, r.sessions, ago(r.last_seen)])));
       } else if (view === 'sessions' && person) {
@@ -319,7 +317,7 @@ export const UserJourneysCard: React.FC<UserJourneysCardProps> = ({ filters, soc
         <div className="uj-bar">
           <input
             type="search"
-            placeholder={showSociety ? 'Search name, site ID or society…' : 'Search name…'}
+            placeholder="Search name…"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             aria-label="Search people"
@@ -334,7 +332,7 @@ export const UserJourneysCard: React.FC<UserJourneysCardProps> = ({ filters, soc
         {peopleQ.isError ? (
           <ErrorState error={peopleQ.error as Error} onRetry={() => peopleQ.refetch()} />
         ) : peopleQ.isLoading ? (
-          <div className="uj-scroll"><TableSkeleton rows={8} cols={showSociety ? 7 : 5} /></div>
+          <div className="uj-scroll"><TableSkeleton rows={8} cols={showSociety ? 6 : 5} /></div>
         ) : !rows.length ? (
           <div className="uj-empty">{search ? 'No people match this search.' : 'No signed-in people in this range and filters.'}</div>
         ) : (
@@ -345,7 +343,6 @@ export const UserJourneysCard: React.FC<UserJourneysCardProps> = ({ filters, soc
                   <tr>
                     {th('First name', sortK === 'first_name', sortDir === 'asc', () => sortPeople('first_name'))}
                     {th('Last name', sortK === 'last_name', sortDir === 'asc', () => sortPeople('last_name'))}
-                    {showSociety && th('Site ID', sortK === 'society_id', sortDir === 'asc', () => sortPeople('society_id'))}
                     {showSociety && <th className="analytics-header">Society</th>}
                     {th('Sessions', sortK === 'sessions', sortDir === 'asc', () => sortPeople('sessions'), true)}
                     {th('Last active', sortK === 'last_active', sortDir === 'asc', () => sortPeople('last_active'), true)}
@@ -357,7 +354,6 @@ export const UserJourneysCard: React.FC<UserJourneysCardProps> = ({ filters, soc
                     <tr key={r.user_key} tabIndex={0} onClick={() => openPerson(r)} onKeyDown={(e) => e.key === 'Enter' && openPerson(r)}>
                       <td className="uj-name">{r.first_name || '—'}</td>
                       <td className="uj-name">{r.last_name || '—'}</td>
-                      {showSociety && <td><IdCell v={r.society_id} /></td>}
                       {showSociety && <td>{societyName(r.society_id) || <span className="uj-nil">—</span>}</td>}
                       <td className="num">{fmtN(r.sessions)}</td>
                       <td className="num">{ago(r.last_seen)}</td>
@@ -393,7 +389,6 @@ export const UserJourneysCard: React.FC<UserJourneysCardProps> = ({ filters, soc
               <h3>{name(p)}</h3>
               <div className="ss">
                 {[
-                  p.society_id ? <>Site ID <span className="uj-id">{p.society_id}</span></> : null,
                   soc,
                 ]
                   .filter(Boolean)
