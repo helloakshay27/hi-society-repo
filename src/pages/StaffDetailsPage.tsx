@@ -116,7 +116,7 @@ export const StaffDetailsPage = () => {
               Retry
             </Button>
             <Button 
-              onClick={() => navigate('/smartsecure/staff')}
+              onClick={() => navigate('/smartsecure/staff-all')}
               variant="outline"
               size="sm"
             >
@@ -404,7 +404,7 @@ export const StaffDetailsPage = () => {
       {/* Header */}
       <div className="mb-6">
         <button
-          onClick={() => navigate('/smartsecure/staff')}
+          onClick={() => navigate('/smartsecure/staff-all')}
           className="mb-4 flex items-center gap-1.5 text-[12.5px] font-semibold text-[rgba(26,26,24,.48)] transition-colors hover:text-[#1A1A18]"
         >
           <ArrowLeft className="w-4 h-4" />

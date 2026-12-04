@@ -276,7 +276,7 @@ export const EditStaffPage = () => {
           <p className="text-gray-600 mb-4">
             {error || 'The requested staff member could not be found.'}
           </p>
-          <Button onClick={() => navigate('/smartsecure/staff')}>
+          <Button onClick={() => navigate('/smartsecure/staff-all')}>
             Back to Staff List
           </Button>
         </div>
@@ -285,7 +285,7 @@ export const EditStaffPage = () => {
   }
 
   const handleBack = () => {
-    navigate('/smartsecure/staff');
+    navigate('/smartsecure/staff-all');
   };
 
   const handleInputChange = (field: string, value: string) => {
@@ -364,7 +364,7 @@ export const EditStaffPage = () => {
       });
       
       // Navigate back to staff list after successful update
-      navigate('/smartsecure/staff');
+      navigate('/smartsecure/staff-all');
     } catch (error) {
       console.error('Error updating staff:', error);
       // Error is already handled in the service with toast
