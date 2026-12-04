@@ -447,7 +447,7 @@ export const AddUserPage = () => {
             alternateAddress: user.alternate_address || "",
             residentType: user.resident_type || "Owner",
             membershipType: user.is_primary === 1 ? "Primary" : "Secondary",
-            livesHere: user.user_flat?.lives_here === "yes" ? "Yes" : "No",
+            livesHere: user.user_flat?.lives_here === "Yes" ? "Yes" : "No",
             allowFitout: user.user_flat?.allow_fitout ? "Yes" : "No",
             birthDate: user.birthday || "",
             anniversary: user.anniversary || "",
