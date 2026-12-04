@@ -114,7 +114,7 @@ export const StaffDetailsPage = () => {
               Retry
             </Button>
             <Button 
-              onClick={() => navigate('/smartsecure/staff')}
+              onClick={() => navigate('/smartsecure/staff-all')}
               variant="outline"
               size="sm"
             >
@@ -409,32 +409,31 @@ export const StaffDetailsPage = () => {
     <div className="p-6 bg-white min-h-screen">
       {/* Header */}
       <div className="mb-6">
-        <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-          <button onClick={() => navigate('/smartsecure/staff')} className="flex items-center gap-1 hover:text-[#C72030] transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-            <span className="font-bold text-[#1a1a1a]">Back to Staff List</span>
-          </button>
-        </div>
-        
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-[#1a1a1a]">Staff Summary</h1>
-          <div className="flex gap-3">
-            {/* <Button
-              onClick={handleVerifyNumber}
-              className="bg-[#8B4B8C] hover:bg-[#7A4077] text-white px-4 py-2"
-              disabled={staff.number_verified || sendingOTP}
-            >
-              {sendingOTP ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Sending OTP...
-                </>
-              ) : staff.number_verified ? (
-                'Number Verified'
-              ) : (
-                'Verify Number'
+        <button
+          onClick={() => navigate('/smartsecure/staff-all')}
+          className="mb-4 flex items-center gap-1.5 text-[12.5px] font-semibold text-[rgba(26,26,24,.48)] transition-colors hover:text-[#1A1A18]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Staff List
+        </button>
+
+        <div className="my-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="mb-2 text-[22px] font-semibold text-[#1A1A18]" style={{ letterSpacing: '-0.015em', lineHeight: 1.2 }}>Staff Details</h1>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-[rgba(26,26,24,.48)]">Staff Name:</span>
+                <span className="font-semibold text-[#1A1A18]">{staff.full_name || '--'}</span>
+              </div>
+              {hasData(staff.soc_staff_id) && (
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-[rgba(26,26,24,.48)]">Staff ID:</span>
+                  <span className="font-semibold text-[#1A1A18]">{staff.soc_staff_id}</span>
+                </div>
               )}
-            </Button> */}
+            </div>
+          </div>
+          <div className="flex gap-3">
             <Button
               onClick={handleEdit}
               style={{ backgroundColor: '#C72030' }}

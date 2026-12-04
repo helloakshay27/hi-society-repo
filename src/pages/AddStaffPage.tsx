@@ -337,7 +337,7 @@ export const AddStaffPage = () => {
         capturedPhoto: capturedPhoto || undefined
       });
       toast.success('Society staff created successfully!');
-      navigate('/smartsecure/staff'); // Navigate back to staff dashboard
+      navigate('/smartsecure/staff-all'); // Navigate back to staff dashboard
     } catch (error) {
       console.error('Failed to create staff:', error);
       // Error is already handled in the service with toast
@@ -347,7 +347,7 @@ export const AddStaffPage = () => {
   };
 
   const handleCancel = () => {
-    navigate('/smartsecure/staff'); // Go back to staff dashboard
+    navigate('/smartsecure/staff-all'); // Go back to staff dashboard
   };
 
   const timeOptions = Array.from({ length: 24 }, (_, i) => 
