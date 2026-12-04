@@ -618,6 +618,7 @@ const GenericCategories = lazy(() => import("@/pages/GenericCategories"));
 
 // Ways to Earn Page
 const WaysToEarnList = lazy(() => import("@/pages/WaysToEarnList"));
+const WaysToEarnForm = lazy(() => import("@/pages/WaysToEarnForm"));
 
 // Brand Partners Config Page
 const BrandPartnersConfigList = lazy(
@@ -700,6 +701,14 @@ export const setupMemberRoutes = (
     <Route
       path="/settings/ways-to-earn"
       Component={withSuspense(WaysToEarnList)}
+    />
+    <Route
+      path="/settings/ways-to-earn/add"
+      Component={withSuspense(WaysToEarnForm)}
+    />
+    <Route
+      path="/settings/ways-to-earn/:id/edit"
+      Component={withSuspense(WaysToEarnForm)}
     />
     <Route
       path="/settings/brand-partners-config"
