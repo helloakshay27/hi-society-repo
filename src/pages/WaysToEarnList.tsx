@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Pencil, Trash2, TrendingUp, X, ImageIcon } from "lucide-react";
 import { EnhancedTable } from "@/components/enhanced-table/EnhancedTable";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationPrevious, PaginationLink, PaginationNext } from "@/components/ui/pagination";
@@ -16,6 +17,8 @@ import { toast } from "sonner";
 import { getFullUrl, getAuthHeader, API_CONFIG } from "@/config/apiConfig";
 import { useDynamicPermissions } from "@/hooks/useDynamicPermissions";
 
+import BulletTextarea from "@/components/BulletTextarea";
+import { Switch as UISwitch } from "@/components/ui/switch";
 interface WaysToEarn {
   id: number;
   title: string;
@@ -24,29 +27,12 @@ interface WaysToEarn {
   position: number;
   active: string | boolean;
   image_url: string | null;
+  terms_and_conditions?: string | null;
+  how_it_works?: string | null;
 }
-
-interface FormState {
-  title: string;
-  description: string;
-  points: string;
-  position: string;
-  active: boolean;
-  image: File | null;
-}
-
-const TITLE_OPTIONS = ["Refer a friend", "Pay a milestone", "Play & earn"];
-
-const emptyForm: FormState = {
-  title: "",
-  description: "",
-  points: "",
-  position: "",
-  active: true,
-  image: null,
-};
 
 const WaysToEarnList: React.FC = () => {
+  const navigate = useNavigate();
   const { shouldShow } = useDynamicPermissions();
   const token = API_CONFIG.TOKEN || "";
 
@@ -56,12 +42,6 @@ const WaysToEarnList: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [saving, setSaving] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -199,95 +179,8 @@ const WaysToEarnList: React.FC = () => {
     return items;
   };
 
-  const openAddDialog = () => {
-    setEditingId(null);
-    setForm(emptyForm);
-    setImagePreview(null);
-    setDialogOpen(true);
-  };
-
-  const openEditDialog = (item: WaysToEarn) => {
-    setEditingId(item.id);
-    setForm({
-      title: item.title || "",
-      description: item.description || "",
-      points: item.points || "",
-      position: String(item.position ?? ""),
-      active: item.active === true || item.active === "true",
-      image: null,
-    });
-    setImagePreview(item.image_url || null);
-    setDialogOpen(true);
-  };
-
-  const closeDialog = () => {
-    setDialogOpen(false);
-    setEditingId(null);
-    setForm(emptyForm);
-    setImagePreview(null);
-  };
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    setForm((prev) => ({ ...prev, image: file }));
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setImagePreview(reader.result as string);
-      reader.readAsDataURL(file);
-    } else {
-      setImagePreview(null);
-    }
-  };
-
-  const handleSave = async () => {
-    if (!form.title.trim()) {
-      toast.error("Title is required");
-      return;
-    }
-
-    const isDuplicate = data.some(
-      (item) => item.title === form.title && item.id !== editingId
-    );
-    if (isDuplicate) {
-      toast.error("This option has already been added");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const payload = new FormData();
-      payload.append("ways_to_earn_config[title]", form.title);
-      payload.append("ways_to_earn_config[description]", form.description);
-      payload.append("ways_to_earn_config[points]", form.points);
-      payload.append("ways_to_earn_config[position]", form.position);
-      payload.append("ways_to_earn_config[active]", form.active ? "true" : "false");
-      if (form.image) {
-        payload.append("ways_to_earn_config[image]", form.image);
-      }
-
-      const isEdit = editingId !== null;
-      const url = getFullUrl(
-        isEdit
-          ? `/admin/ways_to_earn_configs/${editingId}?token=${token}`
-          : `/admin/ways_to_earn_configs?token=${token}`
-      );
-      const res = await fetch(url, {
-        method: isEdit ? "PATCH" : "POST",
-        headers: { Authorization: getAuthHeader() },
-        body: payload,
-      });
-
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-
-      toast.success(isEdit ? "Updated successfully" : "Created successfully");
-      closeDialog();
-      fetchList();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const goAdd = () => navigate("/settings/ways-to-earn/add");
+  const goEdit = (item: WaysToEarn) => navigate(`/settings/ways-to-earn/${item.id}/edit`);
 
   const openDeleteDialog = (id: number) => {
     setDeletingId(id);
@@ -358,7 +251,7 @@ const WaysToEarnList: React.FC = () => {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-black hover:text-black hover:bg-gray-100"
-                onClick={() => openEditDialog(item)}
+                onClick={() => goEdit(item)}
                 title="Edit"
               >
                 <Pencil className="h-4 w-4" style={{ color: '#000000' }} />
@@ -416,18 +309,7 @@ const WaysToEarnList: React.FC = () => {
         const isActive = item.active === true || item.active === "true";
         return (
           <div className="flex items-center justify-center">
-            <button
-              onClick={() => handleToggleActive(item)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                isActive ? "bg-[#C72030]" : "bg-gray-300"
-              }`}
-            >
-              <div
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  isActive ? "translate-x-6" : "translate-x-1"
-                }`}
-              />
-            </button>
+            <UISwitch checked={!!(isActive)} onCheckedChange={() => handleToggleActive(item)} />
           </div>
         );
 
@@ -440,7 +322,7 @@ const WaysToEarnList: React.FC = () => {
     <div className="flex gap-2">
       {shouldShow("WaysToEarn", "create") && (
         <Button
-          onClick={openAddDialog}
+          onClick={goAdd}
 variant="ghost"
            className="btn-primary h-9 px-4 text-sm font-medium"         >
           <Plus className="w-4 h-4 mr-2" />
@@ -505,152 +387,6 @@ variant="ghost"
           </div>
         )}
       </div>
-
-      {/* Add / Edit Dialog */}
-      <Dialog modal={false} open={dialogOpen} onOpenChange={(open) => { if (!open) closeDialog(); }}>
-        <DialogContent className="max-w-lg w-full p-0 overflow-hidden rounded-lg">
-          <DialogHeader className="border-b border-[#D9D9D9] px-6 py-4 flex flex-row items-center justify-between">
-            <DialogTitle className="text-base font-semibold text-[#1A1A1A] uppercase tracking-wide">
-              {editingId ? "Edit Ways to Earn" : "Add Ways to Earn"}
-            </DialogTitle>
-            <button
-              type="button"
-              onClick={closeDialog}
-              className="text-gray-500 hover:text-gray-800 transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </DialogHeader>
-
-          <div className="px-6 py-5 space-y-4 bg-white">
-            {/* Title */}
-            <MuiFormControl fullWidth variant="outlined">
-              <InputLabel shrink sx={{ backgroundColor: 'white', px: 1 }}>Title <span style={{ color: 'red' }}>*</span></InputLabel>
-              <MuiSelect
-                value={form.title}
-                onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-                displayEmpty
-                label="Title *"
-                sx={fieldStyles}
-                MenuProps={menuProps}
-              >
-                <MenuItem value="" disabled><em>Select title</em></MenuItem>
-                {TITLE_OPTIONS.map((option) => (
-                  <MenuItem key={option} value={option}>
-                    {option}
-                  </MenuItem>
-                ))}
-              </MuiSelect>
-            </MuiFormControl>
-
-            {/* Description */}
-            <div className="relative">
-              <Label className="absolute -top-2 left-3 bg-white px-1 text-xs text-gray-500 z-10">
-                Description
-              </Label>
-              <textarea
-                value={form.description}
-                onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                placeholder="Enter description"
-                rows={3}
-                className="w-full border border-[#D9D9D9] rounded-md px-3 py-2.5 text-sm font-medium text-gray-800 focus:outline-none focus:ring-0 focus:border-[#C72030] resize-none"
-              />
-            </div>
-
-            {/* Points + Position */}
-            <div className="grid grid-cols-2 gap-4">
-              <TextField
-                label="Points"
-                type="number"
-                placeholder="e.g. 1000"
-                value={form.points}
-                onChange={(e) => setForm((p) => ({ ...p, points: e.target.value }))}
-                fullWidth
-                variant="outlined"
-                InputLabelProps={{ shrink: true }}
-                InputProps={{ sx: fieldStyles }}
-              />
-              <TextField
-                label="Position"
-                type="number"
-                placeholder="e.g. 1"
-                value={form.position}
-                onChange={(e) => setForm((p) => ({ ...p, position: e.target.value }))}
-                fullWidth
-                variant="outlined"
-                InputLabelProps={{ shrink: true }}
-                InputProps={{ sx: fieldStyles }}
-              />
-            </div>
-
-            {/* Image Upload */}
-            <div className="space-y-1">
-              <Label className="text-sm font-medium text-[#1A1A1A]">Image</Label>
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-[#D9D9D9] rounded-md p-4 cursor-pointer hover:border-[#C72030] transition-colors flex items-center gap-4"
-              >
-                {imagePreview ? (
-                  <>
-                    <img
-                      src={imagePreview}
-                      alt="Preview"
-                      className="h-14 w-14 object-cover rounded border border-[#e5e1d8]"
-                    />
-                    <span className="text-sm text-gray-500">Click to change image</span>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-3 text-gray-400">
-                    <ImageIcon className="h-8 w-8" />
-                    <span className="text-sm">Click to upload image</span>
-                  </div>
-                )}
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                title="Upload image"
-                className="hidden"
-                onChange={handleImageChange}
-              />
-            </div>
-
-            {/* Active toggle */}
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium text-[#1A1A1A]">Active</Label>
-              <Switch
-                checked={form.active}
-                onChange={(e) => setForm((p) => ({ ...p, active: e.target.checked }))}
-                sx={{
-                  "& .MuiSwitch-switchBase.Mui-checked": { color: "#04a231" },
-                  "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": { backgroundColor: "#7fce95" },
-                  "& .MuiSwitch-track": { backgroundColor: "#d2d2d2" },
-                  "& .MuiSwitch-switchBase": { color: "#c72030" },
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div className="flex justify-end gap-3 px-6 py-4 border-t border-[#D9D9D9]">
-            <Button
-              variant="outline"
-              onClick={closeDialog}
-              className="border-[#D9D9D9] text-[#1A1A1A] hover:bg-[#e5e1d8]"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-[#C72030] text-white hover:bg-[#C72030]/90"
-            >
-              {saving ? "Saving..." : editingId ? "Update" : "Create"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog modal={false} open={deleteDialogOpen} onOpenChange={(open) => { if (!open) { setDeleteDialogOpen(false); setDeletingId(null); } }}>
